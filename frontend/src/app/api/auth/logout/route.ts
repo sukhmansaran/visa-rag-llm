@@ -22,8 +22,9 @@ export async function POST(request: NextRequest) {
 
     if (refresh && (!access || secondsUntilExpiry(access) < 5)) {
         const renewed = await refreshSession(request);
-        access = renewed?.access_token;
-        refresh = renewed?.refresh_token;
+        const tokens = renewed && renewed !== "unavailable" ? renewed : null;
+        access = tokens?.access_token;
+        refresh = tokens?.refresh_token;
     }
     if (access && refresh) {
         await callBackend("/api/v1/auth/logout", {

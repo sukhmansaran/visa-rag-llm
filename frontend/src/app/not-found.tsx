@@ -7,7 +7,7 @@ export default function NotFound() {
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground mb-4">
                 <FileQuestion className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground mb-2">
+            <h2 className="font-display text-[22px] font-semibold text-foreground mb-2">
                 Page Not Found
             </h2>
             <p className="max-w-md text-sm text-muted-foreground mb-6">
@@ -15,7 +15,7 @@ export default function NotFound() {
             </p>
             <Link
                 href="/chat"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink shadow-sm hover:opacity-90 transition-opacity"
             >
                 <ArrowLeft className="h-4 w-4" />
                 Return to Chat

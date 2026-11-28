@@ -9,8 +9,8 @@ export const metadata = { title: "Privacy | Pendu" };
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
     return (
         <section className="space-y-3">
-            <h2 className="text-xl font-bold">{title}</h2>
-            <div className="space-y-3 text-sm text-slate-600 leading-relaxed">{children}</div>
+            <h2 className="font-display text-[22px] font-semibold">{title}</h2>
+            <div className="space-y-3 text-sm text-muted leading-relaxed">{children}</div>
         </section>
     );
 }
@@ -19,8 +19,8 @@ export default function PrivacyPage() {
     return (
         <div className="p-8 max-w-3xl mx-auto space-y-8">
             <header className="space-y-2">
-                <h1 className="text-3xl font-bold tracking-tight">Privacy</h1>
-                <p className="text-sm text-slate-500">What Pendu stores about you, for how long, and how to remove it.</p>
+                <h1 className="font-display text-[34px] leading-tight font-semibold tracking-tight">Privacy</h1>
+                <p className="text-sm text-subtle">What Pendu stores about you, for how long, and how to remove it.</p>
             </header>
 
             <Section title="Your data stays on this installation">
@@ -66,7 +66,7 @@ export default function PrivacyPage() {
 
             <Section title="Your choices">
                 <p>
-                    On the <Link href="/account" className="text-primary hover:underline">Account page</Link> you can
+                    On the <Link href="/account" className="text-accent hover:underline">Account page</Link> you can
                     download a copy of everything stored about you and delete your account. Deleting removes your
                     account, profile, conversations, records, uploads and request records at once and cannot be undone.
                 </p>
@@ -77,7 +77,7 @@ export default function PrivacyPage() {
                 </p>
             </Section>
 
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-subtle">
                 See also the <Link href="/terms" className="hover:underline">terms of use</Link>.
             </p>
         </div>

@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Form, FieldError } from "@/components/Form";
 import { login, safeRedirectPath } from "@/lib/auth";
 import { ShieldCheck, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 
@@ -33,62 +34,66 @@ function LoginPageForm() {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12 text-slate-100">
-            <div className="w-full max-w-md space-y-8 rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
+        <div className="flex min-h-full items-center justify-center bg-background px-4 py-12 text-foreground">
+            <div className="w-full max-w-md space-y-8 rounded-2xl border border-line bg-surface p-8 shadow-[0_20px_50px_-30px_rgba(59,29,69,0.45)]">
                 <div className="text-center">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30">
-                        <ShieldCheck className="h-8 w-8 text-blue-400" aria-hidden />
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-note text-accent">
+                        <ShieldCheck className="h-7 w-7" aria-hidden />
                     </div>
-                    <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white">Sign in to Pendu</h1>
-                    <p className="mt-2 text-sm text-slate-400">
+                    <h1 className="mt-5 font-display text-[32px] leading-tight font-semibold tracking-tight">Sign in to Pendu</h1>
+                    <p className="mt-2 text-sm text-muted">
                         Answers to Canadian study and visa questions, from official IRCC pages
                     </p>
                 </div>
 
                 {error && (
-                    <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-950/40 p-3 text-sm text-red-300">
+                    <div role="alert" className="flex items-center gap-2 rounded-lg bg-danger-tint p-3 text-sm text-danger">
                         <AlertCircle className="h-5 w-5 shrink-0" aria-hidden />
                         <span>{error}</span>
                     </div>
                 )}
 
-                <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+                <Form className="mt-8 space-y-5" onSubmit={handleSubmit}>
                     <div>
-                        <label htmlFor="email" className="block text-sm font-medium text-slate-300">
+                        <label htmlFor="email" className="block text-sm font-semibold">
                             Email address
                         </label>
                         <input
                             id="email"
+                            name="email"
                             type="email"
                             autoComplete="email"
                             required
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="you@example.com"
-                            className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            className="mt-1.5 w-full rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-foreground placeholder:text-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                         />
+                        <FieldError name="email" />
                     </div>
 
                     <div>
-                        <label htmlFor="password" className="block text-sm font-medium text-slate-300">
+                        <label htmlFor="password" className="block text-sm font-semibold">
                             Password
                         </label>
                         <input
                             id="password"
+                            name="password"
                             type="password"
                             autoComplete="current-password"
                             required
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="••••••••••••"
-                            className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            className="mt-1.5 w-full rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-foreground placeholder:text-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                         />
+                        <FieldError name="password" />
                     </div>
 
                     <button
                         type="submit"
                         disabled={loading}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3.5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-blue-500 disabled:opacity-50"
+                        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-3.5 text-sm font-bold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-50"
                     >
                         {loading ? (
                             <>
@@ -102,13 +107,13 @@ function LoginPageForm() {
                             </>
                         )}
                     </button>
-                </form>
+                </Form>
 
-                <div className="text-center text-sm text-slate-400">
+                <div className="text-center text-sm text-muted">
                     Don&apos;t have an account?{" "}
                     <Link
                         href={`/signup?redirect=${encodeURIComponent(redirectUrl)}`}
-                        className="font-medium text-blue-400 hover:text-blue-300 hover:underline"
+                        className="font-semibold text-accent underline decoration-accent/30 underline-offset-[3px] hover:decoration-accent"
                     >
                         Create an account
                     </Link>

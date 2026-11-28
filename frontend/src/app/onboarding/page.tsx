@@ -6,6 +6,7 @@ import { ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { apiFetch, isAuthenticated } from "@/lib/auth";
 import { SignInPrompt } from "@/components/SignInPrompt";
+import { Form, FieldError } from "@/components/Form";
 
 /** Convert a GPA on the user's chosen scale to the backend's 10-point scale; null if invalid. */
 function toTenPointGpa(raw: string, scale: string): number | null {
@@ -109,44 +110,45 @@ export default function OnboardingPage() {
             purpose="Create a free account to save your profile. Pendu then estimates where your study permit application looks strong and what to fix first." />;
     }
 
-    const field = "w-full min-h-11 px-3 rounded-lg border border-line bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/40";
+    const field = "w-full min-h-11 px-3 rounded-lg border border-line bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30";
     const label = "block text-sm font-semibold mb-1.5";
     const hint = "mt-1 text-xs text-subtle";
 
     return (
         <div className="max-w-2xl mx-auto py-8 md:py-12 px-4">
-            <Link href={hasSaved ? "/visa-risk" : "/"} className="inline-flex items-center min-h-10 text-sm text-muted hover:text-blue-700 dark:hover:text-blue-300 mb-6">
+            <Link href={hasSaved ? "/visa-risk" : "/"} className="inline-flex items-center min-h-10 text-sm text-muted hover:text-accent mb-6">
                 <ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {hasSaved ? "Back to your estimate" : "Back to home"}
             </Link>
 
             <div className="space-y-2 mb-8">
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">{hasSaved ? "Update your profile" : "Your profile"}</h1>
+                <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">{hasSaved ? "Update your profile" : "Your profile"}</h1>
                 <p className="text-muted">
                     For a study permit in Canada. Pendu uses these answers to estimate your visa risk with fixed rules,
                     and to tailor answers in the chat. About two minutes.
                 </p>
                 {!hasSaved && (
                     <button type="button" onClick={() => setFormData(SAMPLE_FORM)}
-                        className="text-sm font-semibold text-blue-700 hover:underline underline-offset-2 dark:text-blue-300">
+                        className="text-sm font-semibold text-accent hover:underline underline-offset-2">
                         Just looking? Fill in a sample profile
                     </button>
                 )}
             </div>
 
             {error && (
-                <div role="alert" className="mb-6 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                <div role="alert" className="mb-6 flex items-center gap-2 rounded-lg border border-danger-tint bg-danger-tint p-3 text-sm text-danger">
                     <AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <Form onSubmit={handleSubmit} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label htmlFor="degree" className={label}>Program you&apos;re applying to</label>
-                        <select id="degree" required className={field} value={formData.degree} onChange={set("degree")}>
+                        <select id="degree" name="degree" required className={field} value={formData.degree} onChange={set("degree")}>
                             <option value="" disabled>Choose one</option>
                             {DEGREES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
                         </select>
+                        <FieldError name="degree" />
                     </div>
 
                     <div>
@@ -166,17 +168,19 @@ export default function OnboardingPage() {
 
                     <div>
                         <label htmlFor="work" className={label}>Years you&apos;ve worked since your last degree</label>
-                        <input id="work" type="number" min={0} inputMode="numeric" className={field} aria-describedby="work-hint"
+                        <input id="work" name="work" type="number" min={0} inputMode="numeric" className={field} aria-describedby="work-hint"
                             placeholder="0" value={formData.workExperienceYears} onChange={set("workExperienceYears")} />
                         <p id="work-hint" className={hint}>Enter 0 if you haven&apos;t worked. An officer may ask what you did after graduating.</p>
+                        <FieldError name="work" />
                     </div>
 
                     <div>
                         <label htmlFor="sponsor" className={label}>Who pays for your studies</label>
-                        <select id="sponsor" required className={field} value={formData.sponsor} onChange={set("sponsor")}>
+                        <select id="sponsor" name="sponsor" required className={field} value={formData.sponsor} onChange={set("sponsor")}>
                             <option value="" disabled>Choose one</option>
                             {SPONSORS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                         </select>
+                        <FieldError name="sponsor" />
                     </div>
 
                     <div className="md:col-span-2">
@@ -188,10 +192,10 @@ export default function OnboardingPage() {
                 </div>
 
                 <button type="submit" disabled={saving}
-                    className="w-full min-h-12 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50">
+                    className="w-full min-h-12 bg-accent text-accent-ink font-semibold rounded-lg hover:bg-accent-strong transition-colors disabled:opacity-50">
                     {saving ? "Saving your profile…" : hasSaved ? "Save and see my estimate" : "See my risk estimate"}
                 </button>
-            </form>
+            </Form>
         </div>
     );
 }

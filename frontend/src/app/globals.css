@@ -3,50 +3,89 @@
 @tailwind utilities;
 
 /*
- * Colour tokens. Pages use these (bg-surface, border-line, text-muted, ...) instead of fixed colours, so a card is
- * readable in both themes: a hard-coded bg-white card in dark mode got white headings (the dark foreground) on white.
- * Text tokens meet 4.5:1 on their surface in both themes.
+ * Pendu's design system: "Study notes" in Plum & Saffron (chosen 2026-11-28). Pages use these roles through
+ * Tailwind (bg-surface, text-muted, bg-accent, text-ok, ...), never fixed hues, so both themes stay readable.
+ *
+ *   rail      the deep plum navigation rail and landing band (with rail-ink / rail-muted text on it)
+ *   accent    plum: links, citations, the main controls on a light ground
+ *   hi        saffron: rare emphasis only (the current page, one key figure, the main button on the rail)
+ *   note      tinted ground of margin notes and callouts (note-line: their top rule)
+ *   ok / part / absent check states, each with a tint: verified, partly checked, not in the sources
+ *
+ * Text colours meet 4.5:1 on their ground in both themes. Colours used with an opacity (/40) are stored as
+ * RGB channels (--x-rgb) so Tailwind can apply it.
  */
 :root {
-  /* Tells the browser which theme its own parts (scrollbars, dropdowns, date pickers) should use: without it,
-     Windows drew a bright light scrollbar with arrow buttons inside the dark page */
+  /* Tells the browser which theme its own parts (scrollbars, dropdowns, date pickers) should use */
   color-scheme: light;
-  --scrollbar: #cbd5e1;
-  --background: #ffffff;
-  --foreground: #0f172a;   /* slate-900 */
-  --surface: #ffffff;      /* cards, panels */
-  --surface-muted: #f8fafc;/* insets inside a card */
-  --line: #e2e8f0;         /* slate-200: borders and dividers */
-  --muted: #475569;        /* slate-600: secondary text, 7.6:1 on white */
-  --subtle: #64748b;       /* slate-500: captions and hints, 4.8:1 on white */
+  --scrollbar: #d9cfdb;
+
+  --background: #fdfbfd;
+  --foreground: #1f1724;
+  --surface: #ffffff;
+  --surface-muted: #f7f2f8;
+  --line: #e8e0ea;
+  --muted: #5a5160;        /* 7.4:1 on the ground */
+  --subtle: #6e6574;       /* 5.4:1 */
+
+  --accent-rgb: 122 46 123;        /* #7a2e7b, 8.9:1 on white */
+  --accent-strong-rgb: 98 33 99;   /* hover */
+  --accent-ink: #ffffff;
+  --rail: #3b1d45;
+  --rail-ink: #f4eaf5;
+  --rail-muted: #cdb8d1;
+  --hi-rgb: 242 184 75;            /* #f2b84b saffron */
+  --hi-ink: #2a1a00;
+  --note: #f5edf6;
+  --note-line: #dcc6de;
+  --ok: #2e7550;  --ok-tint: #e3f1e9;
+  --part: #8a5a00; --part-tint: #fbf0d9;
+  --absent: #6b6370; --absent-tint: #efedf0;
+  --danger: #b4233c; --danger-tint: #fbe9ec;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --scrollbar: #334155;
-    --background: #0f172a;
-    --foreground: #f1f5f9;
-    --surface: #162036;
-    --surface-muted: #1e293b;
-    --line: #2a364d;
-    --muted: #cbd5e1;      /* 11:1 on the dark surface */
-    --subtle: #94a3b8;     /* 6.3:1 on the dark surface */
+    --scrollbar: #3a2f40;
+
+    --background: #151117;
+    --foreground: #efe8f1;
+    --surface: #1c171f;
+    --surface-muted: #241d28;
+    --line: #2f2734;
+    --muted: #b8adbc;      /* 9:1 on the ground */
+    --subtle: #9d92a2;     /* 6.4:1 */
+
+    --accent-rgb: 221 166 222;       /* #dda6de */
+    --accent-strong-rgb: 235 195 236;
+    --accent-ink: #1e0f20;
+    --rail: #22122a;
+    --rail-ink: #f4eaf5;
+    --rail-muted: #b49bb9;
+    --hi-rgb: 242 184 75;
+    --hi-ink: #2a1a00;
+    --note: #221b26;
+    --note-line: #44324a;
+    --ok: #6fcf9c;  --ok-tint: #17301f;
+    --part: #f2c069; --part-tint: #33270f;
+    --absent: #b0a8b4; --absent-tint: #26212a;
+    --danger: #f28b9c; --danger-tint: #3a1820;
   }
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
+  font-family: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* Browser-drawn parts carry the palette too */
 ::selection {
-  background: rgb(59 130 246 / 0.25);
+  background: rgb(var(--hi-rgb) / 0.45);
 }
 
 :focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid rgb(var(--accent-rgb));
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -55,4 +94,15 @@ body {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
+}
+
+/* The phone's top bar and the floating question box: a light frosted ground, so the page visibly continues
+   underneath. Solid for anyone whose system asks for less transparency. */
+.frosted {
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .frosted { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

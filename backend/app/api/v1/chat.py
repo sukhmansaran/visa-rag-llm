@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func
+from sqlalchemy import case, delete as sa_delete, select, desc, func
 import uuid
 import json
 from contextlib import aclosing
@@ -488,6 +490,111 @@ async def get_chat_history(
         "limit": limit,
         "offset": offset,
     }
+
+
+SESSION_TITLE_CHARS = 90
+SESSION_MESSAGES_MAX = 200
+
+
+def _session_title(question: Optional[str]) -> str:
+    text = " ".join((question or "").split())
+    if not text:
+        return "Conversation"
+    return text if len(text) <= SESSION_TITLE_CHARS else text[:SESSION_TITLE_CHARS - 1].rstrip() + "…"
+
+
+@router.get("/sessions")
+async def list_chat_sessions(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """The user's past conversations, most recent first, each titled by its first question (the chat's "Past
+    chats"). Only the user's own: every query is filtered by the signed-in user."""
+    mine = (ChatMessage.user_id == current_user.id, ChatMessage.session_id.is_not(None))
+    groups = (await db.execute(
+        select(
+            ChatMessage.session_id,
+            func.max(ChatMessage.created_at).label("last_at"),
+            func.count().label("messages"),
+            func.min(case((ChatMessage.role == "user", ChatMessage.id))).label("first_question_id"),
+        )
+        .where(*mine)
+        .group_by(ChatMessage.session_id)
+        .order_by(desc("last_at"))
+        .limit(limit)
+    )).all()
+    first_ids = [g.first_question_id for g in groups if g.first_question_id is not None]
+    questions = {}
+    if first_ids:
+        rows = await db.execute(
+            select(ChatMessage.id, ChatMessage.content)
+            .where(ChatMessage.user_id == current_user.id, ChatMessage.id.in_(first_ids))
+        )
+        questions = {row.id: row.content for row in rows}
+    return {"sessions": [
+        {"session_id": g.session_id, "title": _session_title(questions.get(g.first_question_id)),
+         "last_at": g.last_at.isoformat(), "messages": g.messages}
+        for g in groups
+    ]}
+
+
+def _citations(sources: Any) -> List[Dict[str, Any]]:
+    """Stored answer sources ({"citations": [...]}) as the list the chat shows."""
+    if isinstance(sources, dict):
+        sources = sources.get("citations")
+    return sources if isinstance(sources, list) else []
+
+
+@router.get("/sessions/{session_id}")
+async def get_chat_session(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """One of the user's conversations, oldest message first, to show it again and continue it (a new question with
+    this session_id picks up its history). 404 for a session that isn't the user's: never someone else's messages.
+    What each check found (the margin notes) is shown live but never stored, so it isn't here."""
+    rows = (await db.execute(
+        select(ChatMessage)
+        .where(ChatMessage.user_id == current_user.id, ChatMessage.session_id == session_id)
+        .order_by(ChatMessage.created_at, ChatMessage.id)
+        .limit(SESSION_MESSAGES_MAX)
+    )).scalars().all()
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
+    last = rows[-1]
+    return {
+        "session_id": session_id,
+        "title": _session_title(next((m.content for m in rows if m.role == "user"), None)),
+        "messages": [
+            {"id": m.id, "role": m.role, "content": m.content, "sources": _citations(m.sources),
+             "created_at": m.created_at.isoformat()}
+            for m in rows
+        ],
+        # M5.4: the conversation ended on the agent's clarifying question; the next message answers it
+        "awaiting_reply": last.role == "assistant" and bool((last.message_metadata or {}).get("agent_pause")),
+    }
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_chat_session(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete one of the user's conversations (its stored questions and answers). 404 if it isn't the user's."""
+    result = await db.execute(
+        sa_delete(ChatMessage)
+        .where(ChatMessage.user_id == current_user.id, ChatMessage.session_id == session_id)
+    )
+    if not result.rowcount:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
+    await db.commit()
+    log_audit_event(logger, "chat_session_deleted", user_id=current_user.id,
+                    extra_details={"messages": result.rowcount})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def _determine_query_type(query: str) -> str:

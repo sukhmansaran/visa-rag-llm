@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import {
-    Send, BookOpen, ChevronDown, ChevronUp, Database, Zap, Clock, ExternalLink, ShieldCheck, ShieldAlert, FileText,
-    Lock, AlertTriangle, Square,
+    Send, ChevronDown, ChevronUp, Database, Zap, Clock, ExternalLink, ShieldCheck, ShieldAlert, FileText,
+    Lock, AlertTriangle, Square, History, Plus,
 } from "lucide-react";
 import Link from "next/link";
 import { MarkdownMessage, SourceRef } from "@/components/MarkdownMessage";
+import { PastChats } from "@/components/PastChats";
+import { ChatNotFoundError, loadChat, SavedChat } from "@/lib/chats";
 import { getUser, isAuthenticated } from "@/lib/auth";
 import {
     cancelJob, describeQueue, describeStep, followJob, JobEvent, JobRequestError, JobsUnavailableError, startAnswerJob,
@@ -54,81 +56,111 @@ const SUGGESTED_QUESTIONS = [
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+/** A check-state chip: the colour and the word say the same thing (never colour alone). */
+function StateChip({ kind, children }: { kind: "ok" | "part" | "absent"; children: React.ReactNode }) {
+    const style = kind === "ok" ? "bg-ok-tint text-ok" : kind === "part" ? "bg-part-tint text-part" : "bg-absent-tint text-absent";
+    const mark = kind === "ok" ? "✓" : kind === "part" ? "◐" : "○";
+    return (
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${style}`}>
+            <span aria-hidden>{mark}</span><span>{children}</span>
+        </span>
+    );
+}
+
 /**
- * M6.2: a badge per checked part with its source, and a separate list of what couldn't be verified.
- * M6.3: parts the time budget didn't reach are listed with a button that asks them next (`onAsk`).
+ * The margin notes (design: "Study notes"). M6.2: what the check found for each part, with its quote and source;
+ * M6.3: parts the time budget didn't reach, with a button that asks them next (`onAsk`). Beside the answer on wide
+ * screens, under it on a phone.
  */
 function VerificationPanel({ parts, onAsk }: { parts: CheckedPart[]; onAsk?: (question: string) => void }) {
     const checked = parts.filter(p => p.status === "verified" || p.status === "partially_verified");
     const unchecked = parts.filter(p => p.status === "not_covered" || p.status === "unverified");
     const notReached = parts.filter(p => p.status === "not_reached");
     return (
-        <div data-testid="verification" className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3 text-xs">
-            {checked.length > 0 && (
-                <div className="space-y-2.5">
-                    <p className="font-semibold text-slate-500 dark:text-slate-400">Checked against official sources</p>
-                    {checked.map((p, n) => (
-                        <div key={n} data-testid="checked-part" className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold border ${p.status === "verified"
-                                    ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20"
-                                    : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20"}`}>
-                                    <ShieldCheck className="h-3 w-3" aria-hidden />
-                                    {p.status === "verified" ? "Verified" : "Partially verified"}
-                                </span>
-                                {p.source && (p.source.url ? (
-                                    <a href={p.source.url} target="_blank" rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline underline-offset-2">
-                                        <ExternalLink className="h-3 w-3" aria-hidden />{p.source.title}
-                                    </a>
-                                ) : <span className="text-slate-500">{p.source.title}</span>)}
-                                {p.retried && <span className="text-slate-500">found on a second attempt</span>}
-                            </div>
-                            {parts.length > 1 && <p className="text-slate-600 dark:text-slate-400">{p.part}</p>}
-                            {p.quote && (
-                                <blockquote className="border-l-2 border-slate-200 dark:border-slate-700 pl-2 italic text-slate-600 dark:text-slate-400">
-                                    “{p.quote}”
-                                </blockquote>
-                            )}
-                        </div>
-                    ))}
+        <aside data-testid="verification" aria-label="What was checked" className="space-y-3 text-sm">
+            {checked.map((p, n) => (
+                <div key={n} data-testid="checked-part"
+                    className={`bg-note border-t-[3px] px-3.5 py-3 ${p.status === "verified" ? "border-ok" : "border-part"}`}>
+                    <StateChip kind={p.status === "verified" ? "ok" : "part"}>
+                        {p.status === "verified" ? "Verified" : "Partly checked"}
+                    </StateChip>
+                    {parts.length > 1 && <p className="mt-2 text-xs text-muted">{p.part}</p>}
+                    {p.quote && (
+                        <blockquote className="mt-2 font-display italic text-[15px] leading-snug text-foreground">“{p.quote}”</blockquote>
+                    )}
+                    {p.source && (p.source.url ? (
+                        <a href={p.source.url} target="_blank" rel="noopener noreferrer"
+                            className="mt-2 inline-flex items-start gap-1 text-xs text-accent underline decoration-accent/30 underline-offset-[3px] hover:decoration-accent">
+                            <ExternalLink className="h-3 w-3 mt-0.5 shrink-0" aria-hidden />{p.source.title}
+                        </a>
+                    ) : <p className="mt-2 text-xs text-subtle">{p.source.title}</p>)}
+                    {p.retried && <p className="mt-1 text-xs text-subtle">Found on a second attempt</p>}
                 </div>
-            )}
+            ))}
             {unchecked.length > 0 && (
-                <div data-testid="could-not-verify" className="space-y-1">
-                    <p className="font-semibold text-amber-800 dark:text-amber-300">Couldn&apos;t verify</p>
-                    <ul className="space-y-1 text-slate-600 dark:text-slate-400">
+                <div data-testid="could-not-verify" className="bg-note border-t-[3px] border-absent px-3.5 py-3 space-y-2">
+                    <StateChip kind="absent">Couldn&apos;t verify</StateChip>
+                    <ul className="space-y-1.5 text-muted">
                         {unchecked.map((p, n) => (
-                            <li key={n}><span className="text-slate-800 dark:text-slate-200">{p.part}</span> {UNCHECKED_TEXT[p.status]}</li>
+                            <li key={n}><span className="text-foreground">{p.part}</span> {UNCHECKED_TEXT[p.status]}</li>
                         ))}
                     </ul>
                 </div>
             )}
             {notReached.length > 0 && (
-                <div data-testid="not-reached" className="space-y-1.5">
-                    <p className="font-semibold text-amber-800 dark:text-amber-300">Ran out of time</p>
-                    <ul className="space-y-1 text-slate-800 dark:text-slate-200">
+                <div data-testid="not-reached" className="bg-note border-t-[3px] border-part px-3.5 py-3 space-y-2">
+                    <StateChip kind="part">Ran out of time</StateChip>
+                    <ul className="space-y-1 text-foreground">
                         {notReached.map((p, n) => <li key={n}>{p.part}</li>)}
                     </ul>
                     {onAsk && (
                         <button type="button" data-testid="check-the-rest" onClick={() => onAsk(notReached.map(p => p.part).join(" "))}
-                            className="mt-1 min-h-9 rounded-full border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 font-medium text-slate-800 dark:text-slate-200 hover:border-primary hover:text-primary transition-colors">
+                            className="min-h-9 rounded-full bg-accent text-accent-ink px-4 py-1.5 text-xs font-bold hover:bg-accent-strong transition-colors">
                             Check {notReached.length === 1 ? "this part" : "these parts"} now
                         </button>
                     )}
                 </div>
             )}
-        </div>
+        </aside>
     );
 }
 
 const JOB_PARAM = "job";
+// The open conversation's session id: a reload (or a bookmark) shows the same chat again
+const CHAT_PARAM = "chat";
 
-function setJobInUrl(jobId: string | null) {
+function setParamInUrl(name: string, value: string | null) {
     const url = new URL(window.location.href);
-    if (jobId) url.searchParams.set(JOB_PARAM, jobId);
-    else url.searchParams.delete(JOB_PARAM);
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
     window.history.replaceState(null, "", url.pathname + url.search);
+}
+
+const setJobInUrl = (jobId: string | null) => setParamInUrl(JOB_PARAM, jobId);
+const setChatInUrl = (sessionId: string | null) => setParamInUrl(CHAT_PARAM, sessionId);
+
+const NOT_SAVED = "No answer was saved for this question: it was stopped or didn't finish. You can ask it again below.";
+
+/**
+ * A saved conversation as chat messages. Only text and sources are stored: what each check found (the margin notes)
+ * and how the answer was made are shown live, never saved. `answerRunning`: the last question's answer is still
+ * being written (a reload mid-answer), so it gets no "not saved" note; the running job adds its answer.
+ */
+function savedToMessages(chat: SavedChat, answerRunning: boolean): Message[] {
+    const out: Message[] = [];
+    chat.messages.forEach((m, i) => {
+        if (m.role === "assistant") {
+            out.push({ role: "assistant", content: m.content, sources: m.sources, status: "done" });
+            return;
+        }
+        out.push({ role: "user", content: m.content });
+        const answered = chat.messages[i + 1]?.role === "assistant";
+        const last = i === chat.messages.length - 1;
+        if (!answered && !(last && answerRunning)) out.push({ role: "assistant", content: NOT_SAVED, status: "error" });
+    });
+    const final = out[out.length - 1];
+    if (chat.awaiting_reply && final?.role === "assistant") final.awaitingReply = true;
+    return out;
 }
 
 function errorText(reason: string | undefined): string {
@@ -150,6 +182,9 @@ export default function ChatPage() {
     const [sessionId, setSessionId] = useState<string | null>(null);
     const [isAuth, setIsAuth] = useState(true);
     const [announcement, setAnnouncement] = useState("");
+    const [pastOpen, setPastOpen] = useState(false);
+    const [chatNotice, setChatNotice] = useState<string | null>(null);
+    const pastButtonRef = useRef<HTMLButtonElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const stickToBottom = useRef(true);
     const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -292,7 +327,10 @@ export default function ChatPage() {
         updateLastAssistant(m => ({ ...m, progress: "Answering directly (progress updates are unavailable)" }));
         try {
             const session = await streamDirectAnswer(body, handleJobEvent, controller.signal);
-            if (session) setSessionId(session);
+            if (session) {
+                setSessionId(session);
+                setChatInUrl(session);
+            }
             updateLastAssistant(m => m.status === "running"
                 ? { ...m, content: m.content + errorText(undefined), streaming: false, progress: undefined, status: "error" }
                 : m);
@@ -305,12 +343,61 @@ export default function ChatPage() {
         }
     };
 
-    // After a reload, re-attach to the answer that was running (its id is kept in the URL)
+    /** Show a saved conversation; questions asked next continue it. */
+    const showChat = async (id: string, answerRunning = false): Promise<boolean> => {
+        try {
+            const chat = await loadChat(id);
+            stickToBottom.current = true;
+            setMessages(savedToMessages(chat, answerRunning));
+            setOpenTrace(new Set());
+            setSessionId(id);
+            setChatInUrl(id);
+            setChatNotice(null);
+            return true;
+        } catch (error: any) {
+            if (error instanceof ChatNotFoundError) setChatInUrl(null);
+            setChatNotice(error?.message || "Couldn't open this conversation.");
+            return false;
+        }
+    };
+
+    const closePastChats = () => {
+        setPastOpen(false);
+        pastButtonRef.current?.focus();
+    };
+
+    const openPastChat = async (id: string) => {
+        if (loading) return;
+        setPastOpen(false);
+        if (await showChat(id)) setAnnouncement("Conversation opened.");
+        inputRef.current?.focus();
+    };
+
+    const startNewChat = () => {
+        if (loading) return;
+        setPastOpen(false);
+        setMessages([]);
+        setOpenTrace(new Set());
+        setSessionId(null);
+        setChatInUrl(null);
+        setChatNotice(null);
+        setAnnouncement("New chat.");
+        inputRef.current?.focus();
+    };
+
+    // After a reload: show the open conversation again (its id is in the URL), then re-attach to the answer that
+    // was running, if any (its question is already saved, so the order stays right)
     useEffect(() => {
-        const jobId = new URL(window.location.href).searchParams.get(JOB_PARAM);
-        if (!jobId || !isAuthenticated()) return;
-        setMessages(prev => [...prev, { role: "assistant", content: "", streaming: true, status: "running" }]);
-        runJob(jobId);
+        const params = new URL(window.location.href).searchParams;
+        const chatId = params.get(CHAT_PARAM);
+        const jobId = params.get(JOB_PARAM);
+        if (!isAuthenticated() || (!chatId && !jobId)) return;
+        (async () => {
+            if (chatId) await showChat(chatId, Boolean(jobId));
+            if (!jobId) return;
+            setMessages(prev => [...prev, { role: "assistant", content: "", streaming: true, status: "running" }]);
+            await runJob(jobId);
+        })();
         return () => abortControllerRef.current?.abort();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -357,6 +444,7 @@ export default function ChatPage() {
         try {
             const job = await startAnswerJob(body);
             setSessionId(job.session_id);
+            setChatInUrl(job.session_id);
             setJobInUrl(job.job_id);
             await runJob(job.job_id);
         } catch (error: any) {
@@ -388,86 +476,116 @@ export default function ChatPage() {
     });
 
     return (
-        <div className="max-w-4xl mx-auto px-4 h-full flex flex-col">
-            <header className="pt-5 pb-3 md:pt-8 md:pb-4 shrink-0">
-                <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2">
-                    <BookOpen className="h-6 w-6 text-primary" aria-hidden /> Ask Pendu
-                </h1>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                    Answers from official IRCC pages, with sources. Information, not legal advice.
-                </p>
+        <div className="relative max-w-[1000px] mx-auto h-full flex flex-col">
+            <header className="px-4 md:px-8 pt-5 pb-3 md:pt-9 md:pb-5 shrink-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                <div>
+                    <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">Ask Pendu</h1>
+                    <p className="mt-1 text-sm text-muted">
+                        Answers from official IRCC pages, with sources. Information, not legal advice.
+                    </p>
+                </div>
+                {isAuth && (
+                    <div className="flex items-center gap-2 md:pt-2">
+                        {messages.length > 0 && (
+                            <button type="button" onClick={startNewChat} disabled={loading}
+                                title={loading ? "Wait for the answer to finish, or stop it" : undefined}
+                                className="min-h-10 inline-flex items-center gap-1.5 px-3.5 rounded-full border border-line text-sm font-semibold hover:border-accent hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                                <Plus className="h-4 w-4" aria-hidden /> New chat
+                            </button>
+                        )}
+                        <button type="button" ref={pastButtonRef} onClick={() => setPastOpen(true)} disabled={loading}
+                            aria-haspopup="dialog"
+                            title={loading ? "Wait for the answer to finish, or stop it" : undefined}
+                            className="min-h-10 inline-flex items-center gap-1.5 px-3.5 rounded-full border border-line text-sm font-semibold hover:border-accent hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                            <History className="h-4 w-4" aria-hidden /> Past chats
+                        </button>
+                    </div>
+                )}
             </header>
 
+            <PastChats open={pastOpen} currentSessionId={sessionId} onClose={closePastChats}
+                onOpenChat={openPastChat} onNewChat={startNewChat}
+                onDeleted={(id) => { if (id === sessionId) startNewChat(); }} />
+
+            {chatNotice && (
+                <p role="alert" className="mx-4 md:mx-8 mb-4 rounded-lg bg-part-tint px-4 py-3 text-sm text-part shrink-0">{chatNotice}</p>
+            )}
+
             {!isAuth && (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-200 shrink-0">
+                <div className="mx-4 md:mx-8 mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-note border-t-[3px] border-accent px-4 py-3 text-sm shrink-0">
                     <div className="flex items-center gap-2">
-                        <Lock className="h-4 w-4 shrink-0" aria-hidden />
+                        <Lock className="h-4 w-4 shrink-0 text-accent" aria-hidden />
                         <span>Sign in to ask questions. It&apos;s free.</span>
                     </div>
-                    <div className="flex items-center gap-3 font-semibold">
-                        <Link href="/login?redirect=/chat" className="underline-offset-2 hover:underline">Sign in</Link>
-                        <Link href="/signup?redirect=/chat" className="underline-offset-2 hover:underline">Create an account</Link>
+                    <div className="flex items-center gap-4 font-semibold text-accent">
+                        <Link href="/login?redirect=/chat" className="underline underline-offset-[3px]">Sign in</Link>
+                        <Link href="/signup?redirect=/chat" className="underline underline-offset-[3px]">Create an account</Link>
                     </div>
                 </div>
             )}
 
-            {/* Chat Area */}
-            <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto space-y-6 px-1 pb-4">
+            {/* The conversation runs under the floating question box (pb-44), which is frosted so the page shows through */}
+            <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 md:px-8 pb-44 space-y-10">
                 {messages.length === 0 && (
-                    <div className="py-12 text-center">
-                        <p className="text-lg font-semibold text-slate-800 dark:text-slate-200">
+                    <div className="pt-4 md:pt-8 max-w-2xl">
+                        <h2 className="font-display text-2xl md:text-[28px] leading-snug">
                             What would you like to know about studying in Canada?
-                        </p>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                        </h2>
+                        <p className="mt-2 text-sm text-muted">
                             Study permits, work while studying, visitor visas and Express Entry. Try one of these:
                         </p>
-                        <div className="mt-5 grid gap-2 sm:grid-cols-2 max-w-2xl mx-auto text-left">
+                        <ul className="mt-6 border-t border-line">
                             {SUGGESTED_QUESTIONS.map(q => (
-                                <button
-                                    key={q}
-                                    type="button"
-                                    onClick={() => handleQuickQuestion(q)}
-                                    className="min-h-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-800 dark:text-slate-200 hover:border-primary hover:text-primary transition-colors"
-                                >
-                                    {q}
-                                </button>
+                                <li key={q} className="border-b border-line">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleQuickQuestion(q)}
+                                        className="group w-full min-h-12 py-3 flex items-center justify-between gap-4 text-left font-display italic text-lg hover:text-accent transition-colors"
+                                    >
+                                        <span>{q}</span>
+                                        <span aria-hidden className="not-italic font-sans text-accent transition-transform group-hover:translate-x-1 motion-reduce:transition-none">→</span>
+                                    </button>
+                                </li>
                             ))}
-                        </div>
+                        </ul>
                     </div>
                 )}
 
-                {messages.map((msg, i) => (
+                {messages.map((msg, i) => msg.role === "user" ? (
+                    <div key={i} data-testid="user-message" className="max-w-[65ch]">
+                        <p className="text-xs font-bold uppercase tracking-[0.08em] text-accent">You asked</p>
+                        <p className="mt-1 font-display italic text-xl md:text-[22px] leading-snug whitespace-pre-wrap">{msg.content}</p>
+                    </div>
+                ) : (
                     <div
                         key={i}
-                        className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                        data-testid={msg.role === "assistant" ? "assistant-message" : "user-message"}
+                        data-testid="assistant-message"
                         data-status={msg.status}
                         data-steps={msg.steps?.join(",")}
+                        className={!msg.streaming && msg.verification && msg.verification.length > 0
+                            ? "grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_280px]" : "max-w-[70ch]"}
                     >
-                        <div className={`max-w-[85%] rounded-2xl p-4 ${msg.role === "user"
-                                ? "bg-primary text-white rounded-br-none"
-                                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-bl-none shadow-sm"
-                            }`}>
+                        <div className="min-w-0">
                             {msg.guardrail_blocked && (
-                                <div className="mb-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20">
+                                <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-part-tint text-part">
                                     <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
                                     <span>Declined by a safety check</span>
                                 </div>
                             )}
 
-                            {msg.role === "assistant" && msg.status === "error" && (
-                                <div className="mb-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-800 border border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20">
+                            {msg.status === "error" && (
+                                <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-danger-tint text-danger">
                                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
                                     <span>Answer not completed</span>
                                 </div>
                             )}
 
-                            {msg.role === "assistant" && msg.streaming && msg.progress && (
-                                <div data-testid="job-progress" className="mb-2 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse motion-reduce:animate-none" aria-hidden />
+                            {msg.streaming && msg.progress && (
+                                <div data-testid="job-progress" className="mb-2 flex items-center gap-2 text-sm text-muted">
+                                    <span className="h-2 w-2 rounded-full bg-hi animate-pulse motion-reduce:animate-none" aria-hidden />
                                     <span>{msg.progress}…</span>
                                     {connection === "reconnecting" && i === messages.length - 1 && (
-                                        <span data-testid="reconnecting" className="rounded-full bg-amber-50 dark:bg-amber-500/10 px-2 py-0.5 text-amber-800 dark:text-amber-300">
+                                        <span data-testid="reconnecting" className="rounded-full bg-part-tint px-2 py-0.5 text-xs font-bold text-part">
                                             Reconnecting
                                         </span>
                                     )}
@@ -475,93 +593,75 @@ export default function ChatPage() {
                             )}
 
                             {/* M6.1: while the answer runs, the last few things done; afterwards the whole list, folded */}
-                            {msg.role === "assistant" && msg.streaming && msg.trail && msg.trail.length > 0 && (
-                                <ul data-testid="live-steps" className="mb-2 space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            {msg.streaming && msg.trail && msg.trail.length > 0 && (
+                                <ul data-testid="live-steps" className="mb-3 space-y-0.5 text-xs text-subtle">
                                     {msg.trail.slice(-4).map(t => (
-                                        <li key={t.id} className="flex gap-1.5"><span aria-hidden>✓</span><span>{t.label}</span></li>
+                                        <li key={t.id} className="flex gap-1.5"><span aria-hidden className="text-ok">✓</span><span>{t.label}</span></li>
                                     ))}
                                 </ul>
                             )}
 
-                            {msg.role === "assistant" ? (
-                                <MarkdownMessage content={msg.content} isStreaming={msg.streaming} sources={msg.sources} />
-                            ) : (
-                                <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                                    {msg.content}
-                                </div>
-                            )}
+                            <MarkdownMessage content={msg.content} isStreaming={msg.streaming} sources={msg.sources} />
 
-
-                            {msg.role === "assistant" && msg.awaitingReply && (
-                                <p data-testid="awaiting-reply" className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                            {msg.awaitingReply && (
+                                <p data-testid="awaiting-reply" className="mt-3 text-sm text-muted">
                                     {i === messages.length - 1
                                         ? "I need this detail to answer. Reply below and I'll continue from here."
                                         : "Answered below."}
                                 </p>
                             )}
 
-                            {msg.role === "assistant" && !msg.streaming && msg.verification && msg.verification.length > 0 && (
-                                <VerificationPanel parts={msg.verification}
-                                    onAsk={!loading && i === messages.length - 1 ? handleQuickQuestion : undefined} />
-                            )}
-
                             {/* Sources: every page the answer was written from. "Verified" belongs only to the parts the
-                                evidence check passed (above): a fast answer's sources were not checked claim by claim */}
-                            {msg.role === "assistant" && !msg.streaming && msg.sources && msg.sources.length > 0 && (
-                                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                                        <BookOpen className="h-3.5 w-3.5" aria-hidden />
-                                        Official sources
-                                    </p>
-                                    <div className="flex flex-wrap gap-2">
-                                        {msg.sources.map((src, idx) => (
-                                            <a
-                                                key={idx}
-                                                href={src.url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-xs font-medium text-blue-700 dark:text-blue-400 border border-slate-200 dark:border-slate-700 transition-colors"
-                                            >
-                                                <ExternalLink className="h-3 w-3" aria-hidden />
-                                                {/* Matches [Source N] in the answer: a page can be several sources ("1, 3") */}
-                                                {Array.isArray(src.numbers) && src.numbers.length > 0
-                                                    ? <span className="text-slate-500 dark:text-slate-400">{src.numbers.join(", ")}</span>
-                                                    : typeof src.number === "number" && <span className="text-slate-500 dark:text-slate-400">{src.number}</span>}
-                                                <span>{src.title || "Official IRCC page"}</span>
-                                            </a>
-                                        ))}
-                                    </div>
+                                evidence check passed (the margin notes): a fast answer's sources were not checked claim by claim */}
+                            {!msg.streaming && msg.sources && msg.sources.length > 0 && (
+                                <div className="mt-5 pt-3 border-t border-line flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm">
+                                    <p className="basis-full text-xs font-bold uppercase tracking-[0.08em] text-subtle">Official sources</p>
+                                    {msg.sources.map((src, idx) => (
+                                        <a
+                                            key={idx}
+                                            href={src.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-baseline gap-1.5 text-accent underline decoration-accent/30 underline-offset-[3px] hover:decoration-accent"
+                                        >
+                                            {/* Matches [Source N] in the answer: a page can be several sources ("1, 3") */}
+                                            {Array.isArray(src.numbers) && src.numbers.length > 0
+                                                ? <span className="text-xs tabular-nums text-subtle">{src.numbers.join(", ")}</span>
+                                                : typeof src.number === "number" && <span className="text-xs tabular-nums text-subtle">{src.number}</span>}
+                                            <span>{src.title || "Official IRCC page"}</span>
+                                        </a>
+                                    ))}
                                 </div>
                             )}
 
-                            {msg.role === "assistant" && !msg.streaming && msg.trail && msg.trail.length > 0 && (
-                                <details data-testid="answer-steps" className="mt-3 text-xs text-slate-600 dark:text-slate-400">
-                                    <summary className="cursor-pointer select-none font-medium hover:text-slate-800 dark:hover:text-slate-200">
+                            {!msg.streaming && msg.trail && msg.trail.length > 0 && (
+                                <details data-testid="answer-steps" className="mt-3 text-sm text-muted">
+                                    <summary className="cursor-pointer select-none hover:text-foreground">
                                         How this answer was made ({plural(msg.trail.length, "step")})
                                     </summary>
-                                    <ol className="mt-2 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
+                                    <ol className="mt-2 space-y-1 border-l-2 border-note-line pl-3 text-xs">
                                         {msg.trail.map((t, n) => (
-                                            <li key={t.id}><span className="text-slate-500">{n + 1}.</span> {t.label}</li>
+                                            <li key={t.id}><span className="text-subtle tabular-nums">{n + 1}.</span> {t.label}</li>
                                         ))}
                                     </ol>
                                 </details>
                             )}
 
                             {/* Technical details: for administrators, per answer */}
-                            {isAdmin && msg.role === "assistant" && !msg.streaming && msg.metrics && (
-                                <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                            {isAdmin && !msg.streaming && msg.metrics && (
+                                <div className="mt-3">
                                     <button
                                         type="button"
                                         onClick={() => toggleTrace(i)}
                                         aria-expanded={openTrace.has(i)}
-                                        className="text-xs font-medium text-slate-500 flex items-center gap-1 hover:text-primary transition-colors"
+                                        className="text-xs font-medium text-subtle flex items-center gap-1 hover:text-accent transition-colors"
                                     >
                                         <Database className="h-3 w-3" aria-hidden />
                                         Technical details
                                         {openTrace.has(i) ? <ChevronUp className="h-3 w-3" aria-hidden /> : <ChevronDown className="h-3 w-3" aria-hidden />}
                                     </button>
                                     {openTrace.has(i) && (
-                                        <div data-testid="trace" className="mt-2 p-3 bg-slate-50 dark:bg-slate-950 rounded-lg grid grid-cols-2 gap-2">
+                                        <div data-testid="trace" className="mt-2 p-3 bg-surface-muted grid grid-cols-2 gap-2">
                                             <TraceItem icon={<Zap className="h-3 w-3" />} label="Path" value={msg.metrics.source || "—"} />
                                             <TraceItem icon={<Clock className="h-3 w-3" />} label="Time" value={msg.metrics.latency_ms ? `${(msg.metrics.latency_ms / 1000).toFixed(1)} s` : "—"} />
                                             <TraceItem icon={<ShieldCheck className="h-3 w-3" />} label="Retrieval confidence" value={msg.metrics.confidence_level ? `${msg.metrics.confidence_level} (${Math.round((msg.metrics.confidence || 0) * 100)}%)` : "—"} />
@@ -571,6 +671,11 @@ export default function ChatPage() {
                                 </div>
                             )}
                         </div>
+
+                        {!msg.streaming && msg.verification && msg.verification.length > 0 && (
+                            <VerificationPanel parts={msg.verification}
+                                onAsk={!loading && i === messages.length - 1 ? handleQuickQuestion : undefined} />
+                        )}
                     </div>
                 ))}
             </div>
@@ -578,9 +683,9 @@ export default function ChatPage() {
             {/* Screen readers hear when an answer starts and ends, not every streamed word */}
             <p role="status" aria-atomic="true" className="sr-only">{announcement}</p>
 
-            {/* Input Area */}
-            <form onSubmit={handleSend} className="shrink-0 pt-2 pb-6">
-                <div className="relative flex items-end rounded-3xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg dark:shadow-none focus-within:ring-2 focus-within:ring-primary/40">
+            {/* The question box floats over the end of the page, on a frosted ground */}
+            <form onSubmit={handleSend} className="absolute inset-x-0 bottom-0 px-4 md:px-8 pb-4 md:pb-5">
+                <div className="frosted flex items-end rounded-2xl border border-line shadow-[0_10px_30px_-14px_rgba(59,29,69,0.35)] focus-within:ring-2 focus-within:ring-accent/40">
                     <label htmlFor="question" className="sr-only">Your question</label>
                     <textarea
                         id="question"
@@ -597,7 +702,7 @@ export default function ChatPage() {
                             handleSend();
                         }}
                         placeholder="Ask about funds, work or documents"
-                        className="flex-1 resize-none bg-transparent py-4 pl-5 pr-2 text-sm leading-6 placeholder:text-slate-500 focus:outline-none max-h-[168px]"
+                        className="flex-1 resize-none bg-transparent py-4 pl-5 pr-2 text-[15px] leading-6 placeholder:font-display placeholder:italic placeholder:text-[17px] placeholder:text-subtle focus:outline-none focus-visible:outline-none max-h-[168px]"
                     />
                     <div className="p-2 shrink-0">
                         {loading ? (
@@ -607,7 +712,7 @@ export default function ChatPage() {
                                 data-testid="stop-button"
                                 aria-label="Stop the answer"
                                 title="Stop the answer"
-                                className="h-10 w-10 flex items-center justify-center rounded-full bg-slate-700 text-white hover:bg-slate-800 transition-transform active:scale-95"
+                                className="h-10 w-10 flex items-center justify-center rounded-full bg-foreground text-background hover:opacity-90 transition-transform active:scale-95"
                             >
                                 <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
                             </button>
@@ -617,14 +722,15 @@ export default function ChatPage() {
                                 disabled={!query.trim()}
                                 aria-label="Send question"
                                 title="Send question"
-                                className="h-10 w-10 flex items-center justify-center rounded-full bg-primary text-white disabled:opacity-40 transition-transform active:scale-95 disabled:cursor-not-allowed shadow-md"
+                                className="h-10 px-4 flex items-center justify-center gap-2 rounded-full bg-accent text-accent-ink text-sm font-bold hover:bg-accent-strong disabled:opacity-40 transition-transform active:scale-95 disabled:cursor-not-allowed"
                             >
+                                <span className="hidden sm:inline" aria-hidden>Ask</span>
                                 <Send className="h-4 w-4" aria-hidden />
                             </button>
                         )}
                     </div>
                 </div>
-                <p className="mt-2 px-4 text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+                <p className="mt-2 px-2 text-xs text-subtle hidden sm:block">
                     Enter to send, Shift+Enter for a new line. Check important details on canada.ca or with a licensed consultant (RCIC).
                 </p>
             </form>
@@ -635,10 +741,10 @@ export default function ChatPage() {
 function TraceItem({ icon, label, value }: { icon: any; label: string; value: string }) {
     return (
         <div className="flex items-center gap-2">
-            <div className="text-slate-400" aria-hidden>{icon}</div>
+            <div className="text-subtle" aria-hidden>{icon}</div>
             <div className="flex flex-col">
-                <span className="text-[10px] text-slate-500 font-semibold">{label}</span>
-                <span className="text-xs font-mono text-slate-700 dark:text-slate-300">{value}</span>
+                <span className="text-[11px] text-subtle font-semibold">{label}</span>
+                <span className="text-xs font-mono text-foreground">{value}</span>
             </div>
         </div>
     );

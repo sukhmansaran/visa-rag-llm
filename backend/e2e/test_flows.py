@@ -64,6 +64,46 @@ def test_chat_declines_a_harmful_request_without_an_answer(page: Page):
     expect(answer.get_by_text("Official sources")).to_have_count(0)
 
 
+def test_a_chat_comes_back_after_a_reload_and_continues(page: Page):
+    page.goto("/chat")
+    ask(page, "Do I need to give biometrics for a study permit?")
+    expect(page, "the open chat is kept in the address").to_have_url(re.compile(r"[?&]chat="))
+
+    page.reload()
+    users = page.locator("[data-testid=user-message]")
+    expect(users, "the question is shown again after a reload").to_have_count(1)
+    expect(users.first).to_contain_text("biometrics")
+    expect(page.locator(ANSWER), "and so is its answer").to_have_count(1)
+
+    ask(page, "How long is it valid for?")
+    page.reload()
+    expect(users, "the follow-up continued the same conversation").to_have_count(2)
+    expect(page.locator(ANSWER)).to_have_count(2)
+
+
+def test_past_chats_open_an_earlier_chat_and_delete_it(page: Page):
+    page.goto("/chat")
+    expect(page.locator(ANSWER), "a new visit starts with an empty chat").to_have_count(0)
+    page.get_by_role("button", name="Past chats").click()
+    panel = page.get_by_role("dialog", name="Past chats")
+    first_chat = panel.locator("[data-testid=past-chat]").filter(has_text="How many hours can I work off campus")
+    expect(first_chat, "the first flow's chat is listed by its question").to_have_count(1)
+
+    first_chat.get_by_role("button", name=re.compile("work off campus")).first.click()
+    expect(panel, "choosing a chat closes the list").to_have_count(0)
+    expect(page.locator(ANSWER).first, "its saved answer is shown").to_contain_text("24 hours")
+    expect(page.locator(ANSWER).first.get_by_role("link", name=re.compile(WORK_PAGE)).first,
+           "with its sources").to_be_visible()
+
+    page.get_by_role("button", name="Past chats").click()
+    first_chat.get_by_role("button", name=re.compile("^Delete")).click()
+    first_chat.get_by_role("button", name="Delete", exact=True).click()
+    expect(first_chat, "a deleted chat leaves the list").to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(page.locator(ANSWER), "deleting the open chat starts a new one").to_have_count(0)
+    expect(page, "and takes it out of the address").not_to_have_url(re.compile(r"[?&]chat="))
+
+
 def test_profile_gives_a_risk_estimate(page: Page):
     page.goto("/onboarding")
     expect(page.get_by_role("heading", name=re.compile("profile", re.I))).to_be_visible()

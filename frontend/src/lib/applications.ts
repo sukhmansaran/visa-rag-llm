@@ -12,14 +12,14 @@ export interface TrackedApplication {
 
 // The stages the API accepts (backend application_schemas.py). Text is -800 on -50 (light) and -300 on a tint
 // (dark): the -600 shades read about 3:1, and had no dark-mode colours at all.
-const NEUTRAL = "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200";
+const NEUTRAL = "bg-surface-muted text-muted";
 export const STAGES: { value: string; label: string; style: string }[] = [
     { value: "planning", label: "Planning", style: NEUTRAL },
-    { value: "preparing", label: "Preparing", style: "bg-blue-50 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300" },
-    { value: "submitted", label: "Submitted", style: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
-    { value: "admitted", label: "Admitted", style: "bg-green-50 text-green-800 dark:bg-green-500/15 dark:text-green-300" },
-    { value: "waitlisted", label: "Waitlisted", style: "bg-purple-50 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300" },
-    { value: "rejected", label: "Rejected", style: "bg-red-50 text-red-800 dark:bg-red-500/15 dark:text-red-300" },
+    { value: "preparing", label: "Preparing", style: "bg-note text-accent" },
+    { value: "submitted", label: "Submitted", style: "bg-part-tint text-part" },
+    { value: "admitted", label: "Admitted", style: "bg-ok-tint text-ok" },
+    { value: "waitlisted", label: "Waitlisted", style: "bg-note text-accent" },
+    { value: "rejected", label: "Rejected", style: "bg-danger-tint text-danger" },
 ];
 
 /** A row stored before the stages were fixed may hold another word; it is shown as it is. */

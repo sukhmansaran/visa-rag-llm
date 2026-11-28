@@ -7,8 +7,8 @@ export const metadata = { title: "Terms | Pendu" };
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
     return (
         <section className="space-y-3">
-            <h2 className="text-xl font-bold">{title}</h2>
-            <div className="space-y-3 text-sm text-slate-600 leading-relaxed">{children}</div>
+            <h2 className="font-display text-[22px] font-semibold">{title}</h2>
+            <div className="space-y-3 text-sm text-muted leading-relaxed">{children}</div>
         </section>
     );
 }
@@ -17,11 +17,11 @@ export default function TermsPage() {
     return (
         <div className="p-8 max-w-3xl mx-auto space-y-8">
             <header className="space-y-2">
-                <h1 className="text-3xl font-bold tracking-tight">Terms of use</h1>
-                <p className="text-sm text-slate-500">Please read this before relying on anything Pendu tells you.</p>
+                <h1 className="font-display text-[34px] leading-tight font-semibold tracking-tight">Terms of use</h1>
+                <p className="text-sm text-subtle">Please read this before relying on anything Pendu tells you.</p>
             </header>
 
-            <div className="p-5 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-900 leading-relaxed">
+            <div className="p-5 rounded-xl border border-part-tint bg-part-tint text-sm text-part leading-relaxed">
                 <strong>Information, not legal advice.</strong> Pendu explains what official Canadian immigration sources
                 say. It is not a lawyer or a licensed immigration consultant, and it does not know your full situation.
                 For advice about your own case, consult a Regulated Canadian Immigration Consultant (RCIC) or an
@@ -61,7 +61,7 @@ export default function TermsPage() {
                 </p>
             </Section>
 
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-subtle">
                 See also how your data is handled on the <Link href="/privacy" className="hover:underline">privacy page</Link>.
             </p>
         </div>

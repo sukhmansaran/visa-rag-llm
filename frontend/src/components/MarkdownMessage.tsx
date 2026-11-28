@@ -26,15 +26,15 @@ function renderCitation(numbers: number[], sources: SourceRef[] | undefined, key
         <span key={key} className="inline-flex gap-0.5 whitespace-nowrap align-text-top">
             {numbers.map(n => {
                 const source = find(n);
-                const style = "inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-md text-[11px] font-semibold align-text-top bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                const style = "inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[11px] font-bold tabular-nums align-text-top";
                 return source && SAFE_SOURCE_URL.test(source.url) ? (
                     <a key={n} href={source.url} target="_blank" rel="noopener noreferrer"
                         aria-label={`Source ${n}: ${source.title || "official page"}`} title={source.title || undefined}
-                        className={`${style} hover:border-primary hover:text-primary transition-colors`}>
+                        className={`${style} bg-accent text-accent-ink hover:bg-accent-strong transition-colors`}>
                         {n}
                     </a>
                 ) : (
-                    <span key={n} aria-label={`Source ${n}`} className={style}>{n}</span>
+                    <span key={n} aria-label={`Source ${n}`} className={`${style} border border-accent/40 text-accent`}>{n}</span>
                 );
             })}
         </span>
@@ -66,7 +66,7 @@ function renderInlineFormatting(text: string, sources?: SourceRef[]): React.Reac
         if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
             const inner = part.slice(2, -2);
             return (
-                <strong key={index} className="font-semibold text-slate-900 dark:text-slate-100">
+                <strong key={index} className="font-semibold text-foreground">
                     {inner}
                 </strong>
             );
@@ -76,7 +76,7 @@ function renderInlineFormatting(text: string, sources?: SourceRef[]): React.Reac
         if (part.startsWith("*") && part.endsWith("*") && part.length >= 2 && !part.startsWith("**")) {
             const inner = part.slice(1, -1);
             return (
-                <em key={index} className="italic text-slate-800 dark:text-slate-200">
+                <em key={index} className="italic">
                     {inner}
                 </em>
             );
@@ -88,7 +88,7 @@ function renderInlineFormatting(text: string, sources?: SourceRef[]): React.Reac
             return (
                 <code
                     key={index}
-                    className="px-1.5 py-0.5 mx-0.5 rounded text-xs font-mono bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700"
+                    className="px-1.5 py-0.5 mx-0.5 rounded text-[0.85em] font-mono bg-surface-muted text-accent border border-line"
                 >
                     {inner}
                 </code>
@@ -106,7 +106,7 @@ function renderInlineFormatting(text: string, sources?: SourceRef[]): React.Reac
                 /^\/(?!\/)[a-zA-Z0-9_\-./?=&%#]*$/.test(trimmedHref);
 
             if (!isSafeHref) {
-                return <span key={index} className="font-medium text-slate-700 dark:text-slate-300">{title}</span>;
+                return <span key={index} className="font-medium">{title}</span>;
             }
 
             return (
@@ -115,7 +115,7 @@ function renderInlineFormatting(text: string, sources?: SourceRef[]): React.Reac
                     href={trimmedHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"
+                    className="text-accent underline decoration-accent/30 underline-offset-[3px] hover:decoration-accent font-medium"
                 >
                     {title}
                 </a>
@@ -150,7 +150,7 @@ function normalizeMarkdownText(rawText: string): string {
 export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessageProps) {
     if (!content) {
         return isStreaming ? (
-            <span className="inline-block w-1.5 h-4 ml-0.5 bg-primary animate-pulse motion-reduce:animate-none rounded-sm align-middle" aria-hidden />
+            <span className="inline-block w-1.5 h-4 ml-0.5 bg-hi animate-pulse motion-reduce:animate-none rounded-sm align-middle" aria-hidden />
         ) : null;
     }
 
@@ -165,10 +165,10 @@ export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessa
 
         if (currentList.type === "ul") {
             elements.push(
-                <ul key={`ul-${elements.length}`} className="my-2.5 space-y-1.5 pl-1">
+                <ul key={`ul-${elements.length}`} className="my-3 space-y-2">
                     {currentList.items.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                            <span className="mt-2 h-1.5 w-1.5 rounded-full bg-primary/70 shrink-0" />
+                        <li key={idx} className="flex items-start gap-3 text-[16px] leading-[1.65]">
+                            <span className="mt-[0.7em] h-1.5 w-1.5 rounded-full bg-accent shrink-0" aria-hidden />
                             <div className="flex-1 min-w-0">
                                 {renderInlineFormatting(item, sources)}
                             </div>
@@ -178,10 +178,10 @@ export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessa
             );
         } else {
             elements.push(
-                <ol key={`ol-${elements.length}`} className="my-2.5 space-y-1.5 pl-1">
+                <ol key={`ol-${elements.length}`} className="my-3 space-y-2">
                     {currentList.items.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                            <span className="text-xs font-bold text-primary font-mono mt-0.5 shrink-0 w-4 text-right">
+                        <li key={idx} className="flex items-start gap-3 text-[16px] leading-[1.65]">
+                            <span className="font-display font-semibold text-accent tabular-nums shrink-0 w-5 text-right">
                                 {idx + 1}.
                             </span>
                             <div className="flex-1 min-w-0">
@@ -229,10 +229,20 @@ export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessa
         // Non-list item -> flush any pending list
         flushList();
 
+        // Quote: "> ..." (the verified answer shows the passage each part was checked against)
+        if (line.startsWith(">")) {
+            elements.push(
+                <blockquote key={`q-${i}`} className="my-2 border-l-[3px] border-note-line pl-4 font-display italic text-[17px] leading-snug text-muted">
+                    {renderInlineFormatting(line.replace(/^>\s?/, ""), sources)}
+                </blockquote>
+            );
+            continue;
+        }
+
         // Heading: ###
         if (line.startsWith("### ")) {
             elements.push(
-                <h4 key={`h3-${i}`} className="font-semibold text-sm text-slate-900 dark:text-white mt-3 mb-1">
+                <h4 key={`h3-${i}`} className="font-semibold text-[16px] mt-4 mb-1">
                     {renderInlineFormatting(line.slice(4), sources)}
                 </h4>
             );
@@ -242,7 +252,7 @@ export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessa
         // Heading: ##
         if (line.startsWith("## ")) {
             elements.push(
-                <h3 key={`h2-${i}`} className="font-bold text-base text-slate-900 dark:text-white mt-3.5 mb-1.5">
+                <h3 key={`h2-${i}`} className="font-display font-semibold text-xl mt-5 mb-1.5">
                     {renderInlineFormatting(line.slice(3), sources)}
                 </h3>
             );
@@ -252,7 +262,7 @@ export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessa
         // Heading: #
         if (line.startsWith("# ")) {
             elements.push(
-                <h2 key={`h1-${i}`} className="font-bold text-lg text-slate-900 dark:text-white mt-4 mb-2">
+                <h2 key={`h1-${i}`} className="font-display font-semibold text-2xl mt-5 mb-2">
                     {renderInlineFormatting(line.slice(2), sources)}
                 </h2>
             );
@@ -261,7 +271,7 @@ export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessa
 
         // Regular paragraph
         elements.push(
-            <p key={`p-${i}`} className="text-sm leading-relaxed text-slate-800 dark:text-slate-200 my-1">
+            <p key={`p-${i}`} className="text-[16px] leading-[1.65] my-2">
                 {renderInlineFormatting(line, sources)}
             </p>
         );
@@ -273,7 +283,7 @@ export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessa
         <div className="space-y-1">
             {elements}
             {isStreaming && (
-                <span className="inline-block w-1.5 h-4 ml-0.5 bg-primary animate-pulse motion-reduce:animate-none rounded-sm align-middle" aria-hidden />
+                <span className="inline-block w-1.5 h-4 ml-0.5 bg-hi animate-pulse motion-reduce:animate-none rounded-sm align-middle" aria-hidden />
             )}
         </div>
     );

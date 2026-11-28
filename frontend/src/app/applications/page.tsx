@@ -7,6 +7,7 @@ import { isAuthenticated } from "@/lib/auth";
 import { api, formatDate } from "@/lib/api";
 import { STAGES, TrackedApplication, stageOf } from "@/lib/applications";
 import { SignInPrompt } from "@/components/SignInPrompt";
+import { Form, FieldError } from "@/components/Form";
 
 // Application tracker (M6.4): the signed-in user's own rows from /api/v1/applications; nothing is made up.
 
@@ -78,7 +79,7 @@ export default function ApplicationsPage() {
         }
     };
 
-    const input = "w-full min-h-10 px-3 py-2 rounded-lg border border-line bg-surface text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30";
+    const input = "w-full min-h-10 px-3 py-2 rounded-lg border border-line bg-surface text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30";
 
     if (signedIn === false) {
         return <SignInPrompt title="Track your applications" redirect="/applications"
@@ -89,14 +90,14 @@ export default function ApplicationsPage() {
         <div className="p-4 md:p-8 space-y-8 max-w-5xl mx-auto">
             <header className="flex flex-wrap gap-4 justify-between items-center">
                 <div className="space-y-1">
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Application tracker</h1>
+                    <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">Application tracker</h1>
                     <p className="text-muted text-sm">The applications you add here, with their stage and deadline.</p>
                 </div>
                 {signedIn && (
                     <button
                         onClick={() => setShowForm((open) => !open)}
                         aria-expanded={showForm}
-                        className="flex min-h-11 items-center gap-2 px-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-semibold text-sm"
+                        className="flex min-h-11 items-center gap-2 px-4 bg-accent text-accent-ink rounded-xl hover:bg-accent-strong transition-colors font-semibold text-sm"
                     >
                         <Plus className="h-4 w-4" aria-hidden /> Add an application
                     </button>
@@ -104,21 +105,27 @@ export default function ApplicationsPage() {
             </header>
 
             {error && (
-                <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>
+                <div role="alert" className="p-4 rounded-xl border border-danger-tint bg-danger-tint text-sm text-danger">{error}</div>
             )}
 
             {signedIn && showForm && (
-                <form onSubmit={add} className="p-6 rounded-2xl border border-line bg-surface shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label className="space-y-1 text-sm font-semibold text-muted">
-                        University or school
-                        <input required maxLength={200} className={input} value={form.university_name}
-                            onChange={(e) => setForm({ ...form, university_name: e.target.value })} />
-                    </label>
-                    <label className="space-y-1 text-sm font-semibold text-muted">
-                        Program
-                        <input required maxLength={200} className={input} value={form.program_name}
-                            onChange={(e) => setForm({ ...form, program_name: e.target.value })} />
-                    </label>
+                <Form onSubmit={add} className="p-6 rounded-2xl border border-line bg-surface shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label className="block space-y-1 text-sm font-semibold text-muted">
+                            University or school
+                            <input name="university_name" required maxLength={200} className={input} value={form.university_name}
+                                onChange={(e) => setForm({ ...form, university_name: e.target.value })} />
+                        </label>
+                        <FieldError name="university_name" />
+                    </div>
+                    <div>
+                        <label className="block space-y-1 text-sm font-semibold text-muted">
+                            Program
+                            <input name="program_name" required maxLength={200} className={input} value={form.program_name}
+                                onChange={(e) => setForm({ ...form, program_name: e.target.value })} />
+                        </label>
+                        <FieldError name="program_name" />
+                    </div>
                     <label className="space-y-1 text-sm font-semibold text-muted">
                         Deadline (optional)
                         <input type="date" className={input} value={form.deadline}
@@ -131,11 +138,11 @@ export default function ApplicationsPage() {
                     </label>
                     <div className="md:col-span-2 flex justify-end gap-3">
                         <button type="button" onClick={() => setShowForm(false)} className="min-h-10 px-4 text-sm font-semibold text-muted hover:text-foreground">Cancel</button>
-                        <button type="submit" disabled={saving} className="min-h-10 px-5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
+                        <button type="submit" disabled={saving} className="min-h-10 px-5 bg-accent text-accent-ink rounded-lg text-sm font-semibold hover:bg-accent-strong disabled:opacity-50">
                             {saving ? "Saving…" : "Add application"}
                         </button>
                     </div>
-                </form>
+                </Form>
             )}
 
             {signedIn && applications === null && !error && <p role="status" className="text-sm text-muted">Loading your applications…</p>}
@@ -176,7 +183,7 @@ export default function ApplicationsPage() {
                                 {STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                             </select>
                             <button onClick={() => remove(application)} aria-label={`Remove ${application.university_name}`}
-                                className="h-10 w-10 flex items-center justify-center rounded-lg text-subtle hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors">
+                                className="h-10 w-10 flex items-center justify-center rounded-lg text-subtle hover:text-danger hover:bg-danger-tint transition-colors">
                                 <Trash2 className="h-4 w-4" aria-hidden />
                             </button>
                         </div>

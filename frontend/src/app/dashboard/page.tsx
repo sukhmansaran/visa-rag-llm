@@ -19,9 +19,9 @@ interface Risk {
 }
 
 const RISK_STYLE: Record<string, string> = {
-    Low: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30",
-    Medium: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30",
-    High: "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30",
+    Low: "bg-ok-tint text-ok border-ok-tint",
+    Medium: "bg-part-tint text-part border-part-tint",
+    High: "bg-danger-tint text-danger border-danger-tint",
 };
 
 export default function DashboardPage() {
@@ -74,16 +74,16 @@ export default function DashboardPage() {
     return (
         <div className="p-4 md:p-8 space-y-8 max-w-6xl mx-auto">
             <header>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Welcome back{name ? `, ${name}` : ""}</h1>
+                <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">Welcome back{name ? `, ${name}` : ""}</h1>
                 <p className="text-muted">Your Canada study plans at a glance.</p>
             </header>
 
-            {error && <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+            {error && <div role="alert" className="p-4 rounded-xl border border-danger-tint bg-danger-tint text-sm text-danger">{error}</div>}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6">
                 {stats.map((stat) => (
                     <Link key={stat.label} href={stat.href}
-                        className="p-5 rounded-2xl border border-line bg-surface shadow-sm flex items-center justify-between hover:border-blue-600 transition-colors">
+                        className="p-5 rounded-2xl border border-line bg-surface shadow-sm flex items-center justify-between hover:border-accent transition-colors">
                         <div className="space-y-1">
                             <p className="text-sm text-muted">{stat.label}</p>
                             <p className="text-xl font-bold">{stat.value}</p>
@@ -100,7 +100,7 @@ export default function DashboardPage() {
                     <section aria-labelledby="risk" className="p-6 md:p-8 rounded-2xl border border-line bg-surface shadow-sm space-y-5">
                         <div className="flex flex-wrap justify-between items-start gap-3">
                             <div className="space-y-1">
-                                <h2 id="risk" className="text-xl font-bold">Visa risk estimate</h2>
+                                <h2 id="risk" className="font-display text-[22px] font-semibold">Visa risk estimate</h2>
                                 <p className="text-sm text-muted">From fixed rules and your saved profile. An estimate, not an IRCC decision.</p>
                             </div>
                             {risk && (
@@ -125,7 +125,7 @@ export default function DashboardPage() {
                                     ))}
                                 </ul>
                                 {risk.top_concern && <p className="text-sm"><span className="font-semibold">Biggest concern:</span> {risk.top_concern}</p>}
-                                <Link href="/visa-risk" className="inline-flex items-center text-sm font-semibold text-blue-700 hover:underline underline-offset-2 dark:text-blue-300">
+                                <Link href="/visa-risk" className="inline-flex items-center text-sm font-semibold text-accent hover:underline underline-offset-2">
                                     See what to fix <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
                                 </Link>
                             </>
@@ -133,7 +133,7 @@ export default function DashboardPage() {
                             <div className="space-y-3">
                                 <p className="text-sm text-muted">Fill in your profile to get an estimate. It takes about two minutes.</p>
                                 <Link href="/onboarding"
-                                    className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">
+                                    className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-strong">
                                     Fill in your profile
                                 </Link>
                             </div>
@@ -144,13 +144,13 @@ export default function DashboardPage() {
 
                     <section aria-labelledby="apps" className="space-y-4">
                         <div className="flex justify-between items-center">
-                            <h2 id="apps" className="text-lg font-bold">Your applications</h2>
-                            <Link href="/applications" className="text-sm font-semibold text-blue-700 hover:underline underline-offset-2 dark:text-blue-300">View all</Link>
+                            <h2 id="apps" className="font-display text-[22px] font-semibold">Your applications</h2>
+                            <Link href="/applications" className="text-sm font-semibold text-accent hover:underline underline-offset-2">View all</Link>
                         </div>
                         {applications === null && !error && <p className="text-sm text-muted">Loading…</p>}
                         {applications?.length === 0 && (
                             <p className="p-4 rounded-xl border border-dashed border-line bg-surface text-sm text-muted">
-                                No applications yet. <Link href="/applications" className="font-semibold text-blue-700 hover:underline dark:text-blue-300">Add one in the tracker.</Link>
+                                No applications yet. <Link href="/applications" className="font-semibold text-accent hover:underline">Add one in the tracker.</Link>
                             </p>
                         )}
                         <ul className="space-y-3">
@@ -181,15 +181,15 @@ export default function DashboardPage() {
                 </div>
 
                 <aside className="space-y-6">
-                    <div className="p-6 rounded-2xl border border-blue-200 bg-blue-50 space-y-3 dark:border-blue-500/30 dark:bg-blue-500/10">
-                        <h2 className="font-bold text-blue-950 dark:text-blue-100 flex items-center gap-2">
-                            <MessageSquare className="h-5 w-5 text-blue-700 dark:text-blue-300" aria-hidden /> Have a question?
+                    <div className="p-6 rounded-2xl border border-note-line bg-note space-y-3">
+                        <h2 className="font-bold text-foreground flex items-center gap-2">
+                            <MessageSquare className="h-5 w-5 text-accent" aria-hidden /> Have a question?
                         </h2>
-                        <p className="text-sm text-blue-950/80 dark:text-blue-100/80 leading-relaxed">
+                        <p className="text-sm text-muted leading-relaxed">
                             Ask Pendu about study permits, work while studying and visas. Answers come from official IRCC
                             pages, with sources. Information, not legal advice.
                         </p>
-                        <Link href="/chat" className="flex min-h-11 w-full items-center justify-center bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors">
+                        <Link href="/chat" className="flex min-h-11 w-full items-center justify-center bg-accent text-accent-ink rounded-lg text-sm font-semibold hover:bg-accent-strong transition-colors">
                             Ask a question
                         </Link>
                     </div>
