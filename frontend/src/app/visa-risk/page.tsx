@@ -24,9 +24,9 @@ interface VisaRiskSummaryData {
 
 // Thresholds from the backend (visa_risk.py): 75 and up Low, 50-74 Medium, below 50 High
 const LEVEL_STYLE: Record<string, string> = {
-    Low: "text-emerald-800 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-500/10 dark:border-emerald-500/30",
-    Medium: "text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-500/10 dark:border-amber-500/30",
-    High: "text-rose-800 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-500/10 dark:border-rose-500/30",
+    Low: "text-ok bg-ok-tint border-ok-tint",
+    Medium: "text-part bg-part-tint border-part-tint",
+    High: "text-danger bg-danger-tint border-danger-tint",
 };
 
 type State = "loading" | "signed_out" | "no_profile" | "failed" | "ready";
@@ -80,7 +80,7 @@ export default function VisaRiskPage() {
         return (
             <div className="p-6 md:p-8 max-w-xl mx-auto">
                 <div className="mt-6 md:mt-12 rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
-                    <h1 className="text-xl font-bold">{state === "no_profile" ? "Fill in your profile first" : "Couldn't calculate your estimate"}</h1>
+                    <h1 className="font-display text-2xl font-semibold">{state === "no_profile" ? "Fill in your profile first" : "Couldn't calculate your estimate"}</h1>
                     <p className="mt-2 text-sm text-muted">
                         {state === "no_profile"
                             ? "Your risk estimate is worked out from your education, gap years, funds and plans. It takes about two minutes."
@@ -88,7 +88,7 @@ export default function VisaRiskPage() {
                     </p>
                     {state === "no_profile" && (
                         <Link href="/onboarding"
-                            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700">
+                            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 text-sm font-semibold text-accent-ink hover:bg-accent-strong">
                             Fill in your profile
                         </Link>
                     )}
@@ -103,7 +103,7 @@ export default function VisaRiskPage() {
         <div className="max-w-4xl mx-auto py-8 md:py-12 px-4 space-y-8">
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-line pb-6">
                 <div className="space-y-1">
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Your visa risk estimate</h1>
+                    <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">Your visa risk estimate</h1>
                     <p className="text-sm text-muted">
                         Worked out by fixed rules from your saved profile. An estimate, not an IRCC decision.
                     </p>
@@ -120,26 +120,26 @@ export default function VisaRiskPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <section className="space-y-4" aria-labelledby="areas">
-                    <h2 id="areas" className="text-lg font-bold">Strength by area</h2>
+                    <h2 id="areas" className="font-display text-[22px] font-semibold">Strength by area</h2>
                     <div className="space-y-4">
                         {riskData.buckets.map((bucket) => <ScoreRow key={bucket.name} label={bucket.name} score={bucket.score} />)}
                     </div>
                 </section>
 
                 <section className="space-y-4" aria-labelledby="concerns">
-                    <h2 id="concerns" className="text-lg font-bold">What an officer may question</h2>
+                    <h2 id="concerns" className="font-display text-[22px] font-semibold">What an officer may question</h2>
                     <div className="rounded-xl border border-line bg-surface-muted p-5">
                         {riskData.red_flags.length > 0 ? (
                             <ul className="space-y-3">
                                 {riskData.red_flags.map((flag, idx) => (
                                     <li key={idx} className="flex gap-3 text-sm">
-                                        <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden />
+                                        <AlertTriangle className="h-4 w-4 text-part shrink-0 mt-0.5" aria-hidden />
                                         <span>{flag}</span>
                                     </li>
                                 ))}
                             </ul>
                         ) : (
-                            <p className="text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                            <p className="text-sm text-ok flex items-center gap-2">
                                 <CheckCircle className="h-4 w-4" aria-hidden /> Nothing in your profile stands out as a concern.
                             </p>
                         )}
@@ -148,14 +148,14 @@ export default function VisaRiskPage() {
             </div>
 
             {fixList.length > 0 && (
-                <section aria-labelledby="fixes" className="rounded-2xl border border-blue-200 bg-blue-50 p-6 md:p-8 dark:border-blue-500/30 dark:bg-blue-500/10">
-                    <h2 id="fixes" className="text-xl font-bold flex items-center gap-2 text-blue-950 dark:text-blue-100">
+                <section aria-labelledby="fixes" className="rounded-2xl border border-note-line bg-note p-6 md:p-8">
+                    <h2 id="fixes" className="font-display text-[22px] font-semibold flex items-center gap-2 text-foreground">
                         <ListChecks className="h-5 w-5" aria-hidden /> What to work on next
                     </h2>
-                    <ol className="mt-4 space-y-3 text-sm text-blue-950 dark:text-blue-100">
+                    <ol className="mt-4 space-y-3 text-sm text-foreground">
                         {fixList.slice(0, 4).map((fix, idx) => (
                             <li key={idx} className="flex items-start gap-3">
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">{idx + 1}</span>
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-accent-ink">{idx + 1}</span>
                                 <span>{fix}</span>
                             </li>
                         ))}
@@ -165,11 +165,11 @@ export default function VisaRiskPage() {
 
             <div className="flex flex-col sm:flex-row sm:justify-end gap-3">
                 <Link href="/onboarding"
-                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 text-sm font-semibold hover:border-blue-600">
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 text-sm font-semibold hover:border-accent">
                     Update your profile
                 </Link>
                 <Link href="/chat"
-                    className="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700">
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 text-sm font-semibold text-accent-ink hover:bg-accent-strong">
                     Ask Pendu how to fix these <ChevronRight className="ml-1 h-4 w-4" aria-hidden />
                 </Link>
             </div>
@@ -180,7 +180,7 @@ export default function VisaRiskPage() {
 function ScoreRow({ label, score }: { label: string; score: number }) {
     const percent = Math.min(100, Math.max(0, (score / 20) * 100));
     // The bar's colour says the same as its number: weak areas stand out without relying on colour alone
-    const bar = score >= 15 ? "bg-emerald-600" : score >= 10 ? "bg-amber-500" : "bg-rose-600";
+    const bar = score >= 15 ? "bg-ok" : score >= 10 ? "bg-hi" : "bg-danger";
     return (
         <div className="space-y-1.5">
             <div className="flex justify-between text-sm">

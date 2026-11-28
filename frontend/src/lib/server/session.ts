@@ -86,8 +86,14 @@ export function backendHeaders(request: NextRequest, extra: Record<string, strin
 }
 
 /** Call a backend auth endpoint and pass its JSON (minus tokens) and status through. */
+/** The backend's status and JSON body; 503 when it can't be reached (stopped, restarting), never a throw. */
 export async function callBackend(path: string, init: RequestInit): Promise<{ status: number; body: any }> {
-    const response = await fetch(`${BACKEND_URL}${path}`, { ...init, cache: "no-store" });
+    let response: Response;
+    try {
+        response = await fetch(`${BACKEND_URL}${path}`, { ...init, cache: "no-store" });
+    } catch {
+        return { status: 503, body: { detail: "Pendu's server isn't reachable right now. Please try again in a minute." } };
+    }
     let body: any = null;
     try {
         body = await response.json();
@@ -97,8 +103,21 @@ export async function callBackend(path: string, init: RequestInit): Promise<{ st
     return { status: response.status, body };
 }
 
-/** New tokens from the refresh cookie, or null if there is none or the backend refuses it. */
-export async function refreshSession(request: NextRequest): Promise<BackendTokens | null> {
+/**
+ * Whether a backend answer means "this session is over": the backend judged the request itself (a refused token
+ * 401, an inactive account 403, a deleted one 404...). A server error, a timeout (408), a rate limit (429) or the
+ * backend restarting says nothing about the session, which must survive it: clearing the cookies then signed people
+ * out because the backend was briefly busy.
+ */
+export function isRefusal(status: number): boolean {
+    return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/**
+ * New tokens from the refresh cookie; null if there is no cookie or the backend refuses it; "unavailable" if the
+ * backend couldn't answer (the session may still be good: keep its cookies).
+ */
+export async function refreshSession(request: NextRequest): Promise<BackendTokens | null | "unavailable"> {
     const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
     if (!refresh) return null;
     const { status, body } = await callBackend("/api/v1/auth/refresh", {
@@ -106,7 +125,13 @@ export async function refreshSession(request: NextRequest): Promise<BackendToken
         headers: backendHeaders(request),
         body: JSON.stringify({ refresh_token: refresh }),
     });
-    return status === 200 && body?.access_token ? body : null;
+    if (status === 200 && body?.access_token) return body;
+    return isRefusal(status) ? null : "unavailable";
+}
+
+/** The answer when the backend couldn't confirm the session: try again later, and the cookies stay. */
+export function sessionUnavailable(): NextResponse {
+    return NextResponse.json({ user: null, unavailable: true }, { status: 503 });
 }
 
 /** A response for the browser: the user, never the tokens. */

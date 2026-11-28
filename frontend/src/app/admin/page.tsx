@@ -67,17 +67,17 @@ interface TraceDetail extends Omit<TraceSummary, "llm_calls"> {
 type Access = "checking" | "signed_out" | "forbidden" | "admin";
 
 const STATUS_STYLE: Record<string, string> = {
-    pending: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-    approved: "bg-green-50 text-green-800 dark:bg-green-500/15 dark:text-green-300",
-    rejected: "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200",
-    answered: "bg-green-50 text-green-800 dark:bg-green-500/15 dark:text-green-300",
-    refused: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-    blocked: "bg-red-50 text-red-800 dark:bg-red-500/15 dark:text-red-300",
-    error: "bg-red-50 text-red-800 dark:bg-red-500/15 dark:text-red-300",
+    pending: "bg-part-tint text-part",
+    approved: "bg-ok-tint text-ok",
+    rejected: "bg-surface-muted text-muted",
+    answered: "bg-ok-tint text-ok",
+    refused: "bg-part-tint text-part",
+    blocked: "bg-danger-tint text-danger",
+    error: "bg-danger-tint text-danger",
 };
 
 function Badge({ status }: { status: string }) {
-    return <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold capitalize ${STATUS_STYLE[status] ?? "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200"}`}>{status}</span>;
+    return <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold capitalize ${STATUS_STYLE[status] ?? "bg-surface-muted text-muted"}`}>{status}</span>;
 }
 
 export default function AdminPage() {
@@ -114,19 +114,19 @@ export default function AdminPage() {
     }
 
     const tabStyle = (name: string) =>
-        `flex items-center gap-2 min-h-10 px-4 rounded-lg text-sm font-semibold ${tab === name ? "bg-blue-600 text-white" : "bg-surface text-muted border border-line hover:text-foreground"}`;
+        `flex items-center gap-2 min-h-10 px-4 rounded-lg text-sm font-semibold ${tab === name ? "bg-accent text-accent-ink" : "bg-surface text-muted border border-line hover:text-foreground"}`;
 
     return (
         <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto">
             <header className="space-y-1">
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Administration</h1>
+                <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">Administration</h1>
                 <p className="text-muted text-sm">Review pages the agent fetched before they enter the knowledge base, and inspect how requests were answered.</p>
             </header>
             <div role="tablist" aria-label="Administration" className="flex flex-wrap gap-3">
                 <button role="tab" aria-selected={tab === "review"} className={tabStyle("review")} onClick={() => { setTab("review"); setError(null); }}><ClipboardCheck className="h-4 w-4" aria-hidden /> Review queue</button>
                 <button role="tab" aria-selected={tab === "traces"} className={tabStyle("traces")} onClick={() => { setTab("traces"); setError(null); }}><ListTree className="h-4 w-4" aria-hidden /> Request traces</button>
             </div>
-            {error && <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+            {error && <div role="alert" className="p-4 rounded-xl border border-danger-tint bg-danger-tint text-sm text-danger">{error}</div>}
             {tab === "review" ? <ReviewQueue fail={fail} clearError={() => setError(null)} /> : <Traces fail={fail} />}
         </div>
     );
@@ -199,7 +199,7 @@ function ReviewQueue({ fail, clearError }: { fail: (e: any, fallback: string) =>
                     <RefreshCw className="h-3 w-3" /> Refresh
                 </button>
             </div>
-            {notice && <div role="status" className="p-4 rounded-xl border border-green-200 bg-green-50 text-sm text-green-800 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300">{notice}</div>}
+            {notice && <div role="status" className="p-4 rounded-xl border border-ok-tint bg-ok-tint text-sm text-ok">{notice}</div>}
             {items === null && <p className="text-sm text-subtle">Loading...</p>}
             {items?.length === 0 && (
                 <p className="p-6 rounded-xl border border-dashed border-line bg-surface text-sm text-muted">
@@ -209,7 +209,7 @@ function ReviewQueue({ fail, clearError }: { fail: (e: any, fallback: string) =>
             <div className="space-y-2">
                 {(items ?? []).map((item) => (
                     <button key={item.id} onClick={() => show(item.id)}
-                        className={`w-full text-left p-4 rounded-xl border bg-surface flex flex-wrap items-center gap-4 hover:border-primary/30 ${open?.id === item.id ? "border-primary/50" : "border-line"}`}>
+                        className={`w-full text-left p-4 rounded-xl border bg-surface flex flex-wrap items-center gap-4 hover:border-accent/30 ${open?.id === item.id ? "border-accent/50" : "border-line"}`}>
                         <Badge status={item.status} />
                         <div className="flex-1 min-w-64">
                             <p className="text-sm font-bold">{item.source_name ?? item.title}</p>
@@ -229,8 +229,8 @@ function ReviewQueue({ fail, clearError }: { fail: (e: any, fallback: string) =>
                 <section ref={detail} className="p-6 rounded-2xl border border-line bg-surface shadow-sm space-y-4 scroll-mt-4">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="space-y-1">
-                            <h2 className="text-lg font-bold">{open.source_name ?? open.title}</h2>
-                            <a href={open.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline break-all">{open.url}</a>
+                            <h2 className="font-display text-[22px] font-semibold">{open.source_name ?? open.title}</h2>
+                            <a href={open.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline break-all">{open.url}</a>
                             <p className="text-xs text-muted">
                                 Fetched {formatDate(open.fetched_at)}. Stored copy: {open.stored_scraped_at ? formatDate(open.stored_scraped_at) : "none yet"}.
                             </p>
@@ -242,7 +242,7 @@ function ReviewQueue({ fail, clearError }: { fail: (e: any, fallback: string) =>
                                     <X className="h-4 w-4" /> {busy === "reject" ? "Rejecting..." : "Reject"}
                                 </button>
                                 <button onClick={() => decide("approve")} disabled={busy !== null}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-bold disabled:opacity-50">
+                                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-ok text-background text-sm font-bold disabled:opacity-50">
                                     <Check className="h-4 w-4" /> {busy === "approve" ? "Backing up and storing..." : "Approve"}
                                 </button>
                             </div>
@@ -256,14 +256,14 @@ function ReviewQueue({ fail, clearError }: { fail: (e: any, fallback: string) =>
                     ) : (
                         <>
                             <div className="flex gap-2 text-xs font-bold">
-                                <button onClick={() => setView("diff")} className={`px-3 py-1 rounded ${view === "diff" ? "bg-blue-600 text-white" : "bg-surface-muted text-muted"}`}>What changed</button>
-                                <button onClick={() => setView("side")} className={`px-3 py-1 rounded ${view === "side" ? "bg-blue-600 text-white" : "bg-surface-muted text-muted"}`}>Side by side</button>
+                                <button onClick={() => setView("diff")} className={`px-3 py-1 rounded ${view === "diff" ? "bg-accent text-accent-ink" : "bg-surface-muted text-muted"}`}>What changed</button>
+                                <button onClick={() => setView("side")} className={`px-3 py-1 rounded ${view === "side" ? "bg-accent text-accent-ink" : "bg-surface-muted text-muted"}`}>Side by side</button>
                             </div>
                             {view === "diff" ? (
                                 <pre className="max-h-[32rem] overflow-auto rounded-lg border border-line bg-surface-muted p-4 text-xs leading-relaxed whitespace-pre-wrap">
                                     {open.diff.length === 0 && <span className="text-muted">No stored copy to compare with, or the texts are identical.</span>}
                                     {open.diff.map((line, i) => (
-                                        <span key={i} className={`block ${line.startsWith("+") ? "bg-green-100 text-green-900 dark:bg-green-500/15 dark:text-green-200" : line.startsWith("-") ? "bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-200" : line.startsWith("@@") ? "text-subtle" : "text-muted"}`}>
+                                        <span key={i} className={`block ${line.startsWith("+") ? "bg-ok-tint text-ok" : line.startsWith("-") ? "bg-danger-tint text-danger" : line.startsWith("@@") ? "text-subtle" : "text-muted"}`}>
                                             {line || " "}
                                         </span>
                                     ))}
@@ -290,11 +290,11 @@ function ReviewQueue({ fail, clearError }: { fail: (e: any, fallback: string) =>
 
 function AnalysisPanel({ analysis }: { analysis: ChangeAnalysis }) {
     return (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3 text-sm dark:border-blue-500/30 dark:bg-blue-500/10">
+        <div className="rounded-xl border border-note-line bg-note p-4 space-y-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-blue-950 dark:text-blue-100">What changed</span>
-                <span className="px-2 py-0.5 rounded bg-surface text-xs font-semibold text-blue-800 dark:text-blue-300">{analysis.kind}</span>
-                <span className="text-xs text-blue-800 dark:text-blue-300">
+                <span className="text-sm font-semibold text-foreground">What changed</span>
+                <span className="px-2 py-0.5 rounded bg-surface text-xs font-semibold text-accent">{analysis.kind}</span>
+                <span className="text-xs text-accent">
                     {analysis.summary_by === "model" ? "Summary by the model; its numbers were checked against the diff" : "Summary by code"}
                 </span>
             </div>
@@ -386,11 +386,11 @@ function Traces({ fail }: { fail: (e: any, fallback: string) => void }) {
             <div className="space-y-2">
                 {(traces ?? []).map((trace) => (
                     <button key={trace.trace_id} onClick={() => show(trace.trace_id)}
-                        className={`w-full text-left p-3 rounded-xl border bg-surface flex flex-wrap items-center gap-4 hover:border-primary/30 ${open?.trace_id === trace.trace_id ? "border-primary/50" : "border-line"}`}>
+                        className={`w-full text-left p-3 rounded-xl border bg-surface flex flex-wrap items-center gap-4 hover:border-accent/30 ${open?.trace_id === trace.trace_id ? "border-accent/50" : "border-line"}`}>
                         <Badge status={trace.status} />
                         <span className="text-xs text-muted flex-1 min-w-48">{new Date(trace.created_at + "Z").toLocaleString()} · {trace.endpoint}{trace.source ? ` · ${trace.source}` : ""}</span>
                         <span className="text-xs text-muted">{(trace.latency_ms / 1000).toFixed(1)} s · {trace.llm_calls} model calls</span>
-                        {trace.error && <span className="text-xs text-red-700 dark:text-red-300 w-full">{trace.error}</span>}
+                        {trace.error && <span className="text-xs text-danger w-full">{trace.error}</span>}
                     </button>
                 ))}
             </div>

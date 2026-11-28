@@ -7,6 +7,7 @@ import { Download, Trash2 } from "lucide-react";
 import { AuthUser, loadSession, logout } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { SignInPrompt } from "@/components/SignInPrompt";
+import { Form, FieldError } from "@/components/Form";
 
 // Account page (M6.6, D7): a copy of everything stored about the user, and deletion of the account with all of it.
 
@@ -67,57 +68,63 @@ export default function AccountPage() {
             purpose="Sign in to download everything Pendu stores about you, or to delete your account." />;
     }
 
-    const input = "w-full min-h-10 px-3 py-2 rounded-lg border border-line bg-surface text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-red-300";
+    const input = "w-full min-h-10 px-3 py-2 rounded-lg border border-line bg-surface text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-danger";
 
     return (
         <div className="p-4 md:p-8 max-w-3xl mx-auto space-y-8">
             <header className="space-y-1">
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Your account</h1>
+                <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">Your account</h1>
                 <p className="text-sm text-muted">Signed in as {user.email}</p>
             </header>
 
-            {error && <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+            {error && <div role="alert" className="p-4 rounded-xl border border-danger-tint bg-danger-tint text-sm text-danger">{error}</div>}
 
             <section className="p-6 rounded-2xl border border-line bg-surface shadow-sm space-y-3">
-                <h2 className="text-lg font-bold">Your data</h2>
+                <h2 className="font-display text-[22px] font-semibold">Your data</h2>
                 <p className="text-sm text-muted">
                     Download everything stored about you (account, profile, conversations, applications, drafts) as one
                     file. What is stored and for how long is described on the{" "}
-                    <Link href="/privacy" className="font-semibold text-blue-700 hover:underline underline-offset-2 dark:text-blue-300">privacy page</Link>.
+                    <Link href="/privacy" className="font-semibold text-accent hover:underline underline-offset-2">privacy page</Link>.
                 </p>
                 <button onClick={download} disabled={busy !== null}
-                    className="flex min-h-10 items-center gap-2 px-4 rounded-lg border border-line text-sm font-semibold hover:border-blue-600 disabled:opacity-50">
+                    className="flex min-h-10 items-center gap-2 px-4 rounded-lg border border-line text-sm font-semibold hover:border-accent disabled:opacity-50">
                     <Download className="h-4 w-4" aria-hidden /> {busy === "export" ? "Preparing…" : "Download my data"}
                 </button>
             </section>
 
-            <section className="p-6 rounded-2xl border border-red-200 bg-surface shadow-sm space-y-4 dark:border-red-500/30">
-                <h2 className="text-lg font-bold text-red-700 dark:text-red-300">Delete account</h2>
+            <section className="p-6 rounded-2xl border border-danger-tint bg-surface shadow-sm space-y-4">
+                <h2 className="font-display text-[22px] font-semibold text-danger">Delete account</h2>
                 {user.is_admin ? (
                     <p className="text-sm text-muted">
                         Administrator accounts can&apos;t be deleted here. The owner removes them with{" "}
                         <code className="text-xs">scripts/delete_account.py</code>.
                     </p>
                 ) : (
-                    <form onSubmit={remove} className="space-y-4">
+                    <Form onSubmit={remove} className="space-y-4">
                         <p className="text-sm text-muted">
                             This permanently deletes your account, profile, conversations, tracked applications, drafts,
                             uploads and request records. It cannot be undone. Download your data first if you want a copy.
                         </p>
-                        <label className="block space-y-1 text-sm font-semibold text-muted">
-                            Your password
-                            <input type="password" required autoComplete="current-password" className={input}
-                                value={password} onChange={(e) => setPassword(e.target.value)} />
-                        </label>
-                        <label className="block space-y-1 text-sm font-semibold text-muted">
-                            Type DELETE to confirm
-                            <input required autoComplete="off" className={input} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-                        </label>
+                        <div>
+                            <label className="block space-y-1 text-sm font-semibold text-muted">
+                                Your password
+                                <input name="password" type="password" required autoComplete="current-password" className={input}
+                                    value={password} onChange={(e) => setPassword(e.target.value)} />
+                            </label>
+                            <FieldError name="password" />
+                        </div>
+                        <div>
+                            <label className="block space-y-1 text-sm font-semibold text-muted">
+                                Type DELETE to confirm
+                                <input name="confirm" required autoComplete="off" className={input} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+                            </label>
+                            <FieldError name="confirm" />
+                        </div>
                         <button type="submit" disabled={busy !== null || confirm !== "DELETE" || !password}
-                            className="flex min-h-10 items-center gap-2 px-4 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50">
+                            className="flex min-h-10 items-center gap-2 px-4 rounded-lg bg-danger text-background text-sm font-semibold hover:opacity-90 disabled:opacity-50">
                             <Trash2 className="h-4 w-4" aria-hidden /> {busy === "delete" ? "Deleting…" : "Delete my account"}
                         </button>
-                    </form>
+                    </Form>
                 )}
             </section>
         </div>

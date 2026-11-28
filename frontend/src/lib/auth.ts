@@ -71,7 +71,8 @@ export function refreshSession(): Promise<boolean> {
         refreshInFlight = fetch("/api/auth/refresh", withSessionHeaders({ method: "POST" }))
             .then(async (response) => {
                 if (!response.ok) {
-                    setUser(null);
+                    // Only a refused session signs out here; 503 (backend unavailable) keeps the user
+                    if (response.status === 401) setUser(null);
                     return false;
                 }
                 const data = await response.json().catch(() => null);
@@ -118,7 +119,9 @@ export async function loadSession(): Promise<AuthUser | null> {
     try {
         const response = await fetch("/api/auth/session", withSessionHeaders({ cache: "no-store" }));
         const data = await response.json().catch(() => null);
-        setUser(response.ok ? data?.user ?? null : null);
+        if (response.ok) setUser(data?.user ?? null);
+        else if (response.status === 401) setUser(null);
+        // anything else (503: the backend couldn't confirm the session right now): keep what we have
     } catch {
         // offline: keep what we have
     }

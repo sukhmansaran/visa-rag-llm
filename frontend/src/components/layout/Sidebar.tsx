@@ -40,7 +40,8 @@ export function Sidebar() {
     const pathname = usePathname();
     const router = useRouter();
     const [user, setUser] = useState<any>(null);
-    const [authed, setAuthed] = useState(false);
+    // null until this device's sign-in is read: a "Sign in" link then no longer flashes for people who are signed in
+    const [authed, setAuthed] = useState<boolean | null>(null);
     const [menuOpen, setMenuOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -87,7 +88,7 @@ export function Sidebar() {
 
     const brand = (
         <>
-            <span className="text-2xl font-black italic tracking-tighter text-blue-400">PENDU</span>
+            <span className="font-display italic text-[28px] leading-none font-medium text-rail-ink">Pendu<span className="text-hi">.</span></span>
         </>
     );
 
@@ -102,27 +103,29 @@ export function Sidebar() {
                             href={item.href}
                             aria-current={isActive ? "page" : undefined}
                             className={cn(
-                                "flex items-center gap-3 px-3 min-h-10 py-2 rounded-lg text-sm font-medium transition-colors",
+                                "flex items-center gap-3 px-3 min-h-10 py-2 rounded-lg text-[15px] transition-colors",
                                 isActive
-                                    ? "bg-blue-600 text-white"
-                                    : "text-slate-300 hover:text-white hover:bg-slate-800"
+                                    ? "bg-white/10 text-rail-ink font-semibold"
+                                    : "text-rail-muted hover:text-rail-ink hover:bg-white/5"
                             )}
                         >
                             <item.icon className="h-4 w-4" aria-hidden />
-                            {item.name}
+                            <span className={isActive ? "underline decoration-hi decoration-2 underline-offset-[6px]" : undefined}>{item.name}</span>
                         </Link>
                     );
                 })}
             </nav>
 
-            <div className="p-4 border-t border-slate-800 space-y-4">
+            <div className="p-4 border-t border-white/10 space-y-4">
+                {/* Not known yet (the first moment after a page loads): neither signed in nor "Sign in" */}
+                {authed === null ? <div className="h-[100px]" aria-hidden /> : (<>
                 <div className="flex items-center gap-3 px-3">
-                    <UserCircle className="h-8 w-8 text-slate-500 shrink-0" aria-hidden />
+                    <UserCircle className="h-8 w-8 text-rail-muted shrink-0" aria-hidden />
                     <div className="flex flex-col min-w-0">
-                        <span className="text-xs font-bold truncate">
+                        <span className="text-sm font-semibold text-rail-ink truncate">
                             {user?.email ? user.email.split("@")[0] : (authed ? "User" : "Guest")}
                         </span>
-                        <span className="text-[11px] text-slate-400 truncate">
+                        <span className="text-xs text-rail-muted truncate">
                             {authed ? (user?.is_admin ? "Administrator" : "Signed in") : "Not signed in"}
                         </span>
                     </div>
@@ -130,7 +133,7 @@ export function Sidebar() {
                 {authed ? (
                     <button
                         onClick={handleLogout}
-                        className="flex items-center gap-3 px-3 min-h-10 py-2 text-sm font-medium text-slate-300 hover:text-white w-full transition-colors rounded-lg hover:bg-slate-800"
+                        className="flex items-center gap-3 px-3 min-h-10 py-2 text-[15px] text-rail-muted hover:text-rail-ink w-full transition-colors rounded-lg hover:bg-white/5"
                     >
                         <LogOut className="h-4 w-4" aria-hidden />
                         Log out
@@ -138,15 +141,16 @@ export function Sidebar() {
                 ) : (
                     <Link
                         href={`/login?redirect=${encodeURIComponent(pathname)}`}
-                        className="flex items-center gap-3 px-3 min-h-10 py-2 text-sm font-medium text-blue-300 hover:text-blue-200 w-full transition-colors rounded-lg hover:bg-slate-800"
+                        className="flex items-center gap-3 px-3 min-h-10 py-2 text-[15px] font-semibold text-hi hover:text-rail-ink w-full transition-colors rounded-lg hover:bg-white/5"
                     >
                         <LogIn className="h-4 w-4" aria-hidden />
                         Sign in
                     </Link>
                 )}
-                <div className="flex gap-4 px-3 text-xs text-slate-400">
-                    <Link href="/privacy" className="hover:text-slate-200">Privacy</Link>
-                    <Link href="/terms" className="hover:text-slate-200">Terms</Link>
+                </>)}
+                <div className="flex gap-4 px-3 text-xs text-rail-muted">
+                    <Link href="/privacy" className="hover:text-rail-ink">Privacy</Link>
+                    <Link href="/terms" className="hover:text-rail-ink">Terms</Link>
                 </div>
             </div>
         </>
@@ -155,7 +159,7 @@ export function Sidebar() {
     return (
         <>
             {/* Phones and small tablets: a top bar with the menu button */}
-            <header className="md:hidden flex items-center justify-between h-14 px-4 bg-slate-900 text-white shrink-0">
+            <header className="md:hidden flex items-center justify-between h-14 px-4 bg-rail text-rail-ink shrink-0">
                 <Link href="/chat" aria-label="Pendu, ask a question">{brand}</Link>
                 <button
                     ref={menuButtonRef}
@@ -164,7 +168,7 @@ export function Sidebar() {
                     aria-label="Open menu"
                     aria-expanded={menuOpen}
                     aria-controls="mobile-menu"
-                    className="h-10 w-10 -mr-2 flex items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
+                    className="h-10 w-10 -mr-2 flex items-center justify-center rounded-lg text-rail-ink hover:bg-white/10"
                 >
                     <Menu className="h-5 w-5" aria-hidden />
                 </button>
@@ -172,16 +176,16 @@ export function Sidebar() {
 
             {menuOpen && (
                 <div className="md:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
-                    <div className="absolute inset-0 bg-slate-950/60" onClick={() => setMenuOpen(false)} aria-hidden />
+                    <div className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} aria-hidden />
                     <div id="mobile-menu" ref={drawerRef}
-                        className="absolute inset-y-0 left-0 w-72 max-w-[85vw] flex flex-col bg-slate-900 text-white shadow-2xl">
+                        className="absolute inset-y-0 left-0 w-72 max-w-[85vw] flex flex-col bg-rail text-rail-ink shadow-2xl">
                         <div className="flex items-center justify-between h-14 px-4 shrink-0">
                             {brand}
                             <button
                                 type="button"
                                 onClick={() => { setMenuOpen(false); menuButtonRef.current?.focus(); }}
                                 aria-label="Close menu"
-                                className="h-10 w-10 -mr-2 flex items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
+                                className="h-10 w-10 -mr-2 flex items-center justify-center rounded-lg text-rail-ink hover:bg-white/10"
                             >
                                 <X className="h-5 w-5" aria-hidden />
                             </button>
@@ -192,10 +196,10 @@ export function Sidebar() {
             )}
 
             {/* From 768 px: the fixed sidebar */}
-            <aside className="hidden md:flex flex-col w-64 h-full bg-slate-900 text-white shrink-0">
-                <div className="p-6">
+            <aside className="hidden md:flex flex-col w-64 h-full bg-rail text-rail-ink shrink-0">
+                <div className="px-6 pt-7 pb-6">
                     {brand}
-                    <p className="text-[11px] text-slate-400 mt-1">Canadian immigration answers</p>
+                    <p className="text-xs text-rail-muted mt-2">Canadian study and visa answers</p>
                 </div>
                 {panel}
             </aside>
