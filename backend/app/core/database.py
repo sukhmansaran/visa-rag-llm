@@ -35,6 +35,7 @@ DISPOSABLE_DATABASE_ALLOWLIST = frozenset({
     "visa_chatbot_migration_test",
     "visa_chatbot_disposable_migration_test",
     "visa_chatbot_restore_check",  # scripts/backup_now.py --verify restores a backup here, then drops it (M0.16)
+    "visa_chatbot_e2e",  # scripts/e2e_run.py: recreated empty for every end-to-end run
 })
 
 

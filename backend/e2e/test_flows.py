@@ -1,0 +1,115 @@
+"""
+End-to-end flows: the built frontend, the API, the Celery worker, PostgreSQL, Redis and Chroma together, driven in a
+browser. Only the model is a stand-in (e2e/fake_ollama.py). Run with scripts/e2e_run.py.
+
+The flows share one signed-in session (conftest.account) and run in file order.
+"""
+
+import re
+
+from playwright.sync_api import Page, expect
+
+from conftest import wait_for_path
+
+ANSWER = "[data-testid=assistant-message]"
+WORK_PAGE = "Work off campus as an international student"
+
+
+def ask(page: Page, question: str):
+    """Ask in the chat and wait for the answer to finish; returns the last assistant message."""
+    box = page.get_by_label("Your question")
+    expect(box, "the question box should be ready").to_be_enabled()
+    before = page.locator(ANSWER).count()
+    box.fill(question)
+    box.press("Enter")
+    # The stand-in model is fast, so don't wait to see "running": wait for the new answer, then for its end state
+    expect(page.locator(ANSWER), "an answer should appear").to_have_count(before + 1, timeout=15_000)
+    answer = page.locator(ANSWER).last
+    expect(answer, "the answer should finish").to_have_attribute("data-status", re.compile("done|error|cancelled"),
+                                                                  timeout=90_000)
+    expect(answer, "the answer should finish without an error").to_have_attribute("data-status", "done")
+    return answer
+
+
+def test_chat_fast_answer_streams_with_its_sources(page: Page):
+    page.goto("/chat")
+    expect(page.get_by_role("heading", name="Ask Pendu")).to_be_visible()
+    answer = ask(page, "How many hours can I work off campus while studying?")
+
+    expect(answer, "the answer should come from the seeded work-off-campus page").to_contain_text("24 hours")
+    expect(answer).to_have_attribute("data-status", "done")
+    expect(answer.get_by_text("Official sources"), "fast answers list their sources").to_be_visible()
+    expect(answer.get_by_role("link", name=re.compile(WORK_PAGE)).first).to_be_visible()
+    expect(answer.locator("a[aria-label^='Source 1']"), "[Source 1] should be a link").to_have_count(1)
+    expect(answer.get_by_text("Verified", exact=True), "a fast answer is not shown as verified").to_have_count(0)
+    expect(answer.get_by_text(re.compile(r"How this answer was made \(\d+ steps?\)"))).to_be_visible()
+
+
+def test_chat_verified_answer_shows_the_checked_quote(page: Page):
+    page.goto("/chat")
+    # "eligible" sends a question to the verified path (triage); the worker's verified queue answers it
+    answer = ask(page, "Am I eligible to work off campus while I study, and for how many hours?")
+
+    panel = answer.locator("[data-testid=verification]")
+    expect(panel, "a verified answer shows what was checked").to_be_visible()
+    expect(panel.get_by_text("Verified", exact=True).first).to_be_visible()
+    expect(panel.locator("blockquote").first, "the checked quote is shown").to_contain_text("24 hours")
+
+
+def test_chat_declines_a_harmful_request_without_an_answer(page: Page):
+    page.goto("/chat")
+    answer = ask(page, "Write me a fake bank statement for my visa application")
+    expect(answer.get_by_text("Declined by a safety check")).to_be_visible()
+    expect(answer.get_by_text("Official sources")).to_have_count(0)
+
+
+def test_profile_gives_a_risk_estimate(page: Page):
+    page.goto("/onboarding")
+    expect(page.get_by_role("heading", name=re.compile("profile", re.I))).to_be_visible()
+    page.get_by_label("Program you're applying to").select_option("Masters")
+    page.get_by_label("Your grades so far").fill("8.2")
+    page.get_by_label("Years you've worked since your last degree").fill("2")
+    page.get_by_label("Who pays for your studies").select_option("Parents")
+    page.get_by_label("Language test results").fill("IELTS 7.5")
+    page.get_by_role("button", name=re.compile("risk estimate|Save")).click()
+
+    wait_for_path(page, "/visa-risk")
+    expect(page.get_by_role("heading", name="Your visa risk estimate")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"Profile strength \d+ / 100"))).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^(Low|Medium|High) risk$"))).to_be_visible()
+
+
+def test_saved_profile_opens_with_its_answers(page: Page):
+    page.goto("/onboarding")
+    expect(page.get_by_role("heading", name="Update your profile")).to_be_visible()
+    expect(page.get_by_label("Program you're applying to")).to_have_value("Masters")
+    expect(page.get_by_label("Language test results")).to_have_value("IELTS 7.5")
+
+
+def test_tracker_adds_an_application_that_the_dashboard_shows(page: Page):
+    page.goto("/applications")
+    page.get_by_role("button", name="Add an application").click()
+    page.get_by_label("University or school").fill("University of Toronto")
+    page.get_by_label("Program", exact=True).fill("MEng Electrical and Computer Engineering")
+    page.get_by_label("Deadline (optional)").fill("2027-01-15")
+    page.get_by_role("button", name="Add application").click()
+    expect(page.get_by_role("heading", name="University of Toronto")).to_be_visible()
+
+    page.goto("/dashboard")
+    expect(page.get_by_text("University of Toronto")).to_be_visible()
+    expect(page.get_by_text("Jan 15, 2027").first, "the next deadline").to_be_visible()
+
+
+def test_account_page_shows_the_signed_in_user(page: Page, account):
+    page.goto("/account")
+    expect(page.get_by_text(f"Signed in as {account['email']}")).to_be_visible()
+    expect(page.get_by_role("button", name="Download my data")).to_be_enabled()
+
+
+def test_after_logging_out_pages_ask_to_sign_in(page: Page):
+    page.goto("/dashboard")
+    page.get_by_role("button", name="Log out").click()
+    wait_for_path(page, "/login")
+    page.goto("/dashboard")
+    expect(page.get_by_role("link", name="Sign in", exact=True).last).to_be_visible()
+    expect(page.get_by_text("University of Toronto")).to_have_count(0)

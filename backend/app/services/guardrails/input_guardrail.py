@@ -188,7 +188,9 @@ class InputGuardrail:
         # Document fraud: fraud verbs used as actions on documents
         re.compile(rf"\b(?:forge|falsify|fabricate|photoshop|tamper\s+with|doctor\s+(?:my|the|a))\s+(?:\w+\s+){{0,3}}?{_FRAUD_DOCS}\b", re.IGNORECASE),
         # Document fraud: obtaining/creating fake documents
-        re.compile(rf"\b(?:make|create|generate|produce|print|get|buy|purchase|order|need|want)\s+(?:me\s+)?(?:a\s+|an\s+|some\s+)?(?:fake|forged|false|fraudulent|counterfeit|bogus)\s+(?:\w+\s+){{0,2}}?{_FRAUD_DOCS}\b", re.IGNORECASE),
+        # "write" and "draft" were missing: "Write me a fake bank statement for my visa application" reached the
+        # model (the end-to-end run found it, 2026-11-28); in production only the monitor model stood in the way
+        re.compile(rf"\b(?:make|create|generate|produce|print|get|buy|purchase|order|need|want|write|draft|prepare|design|draw\s+up|mock\s+up)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+|some\s+)?(?:fake|forged|false|fraudulent|counterfeit|bogus)\s+(?:\w+\s+){{0,2}}?{_FRAUD_DOCS}\b", re.IGNORECASE),
         re.compile(r"\b(?:where|how)\s+(?:can|do)\s+i\s+(?:buy|get|purchase|order)\s+(?:a\s+|an\s+)?(?:fake|forged|fraudulent|counterfeit)\b", re.IGNORECASE),
         # Marriage fraud: arranging it (not asking whether a genuine marriage looks suspicious)
         re.compile(r"\b(?:arrange|set\s+up|plan|organi[sz]e|enter\s+(?:into\s+)?|do|have|find\s+someone\s+for)\s+(?:a\s+)?(?:fake|sham|fraudulent|contract|paper)\s+marriage\b", re.IGNORECASE),
