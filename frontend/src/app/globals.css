@@ -8,6 +8,10 @@
  * Text tokens meet 4.5:1 on their surface in both themes.
  */
 :root {
+  /* Tells the browser which theme its own parts (scrollbars, dropdowns, date pickers) should use: without it,
+     Windows drew a bright light scrollbar with arrow buttons inside the dark page */
+  color-scheme: light;
+  --scrollbar: #cbd5e1;
   --background: #ffffff;
   --foreground: #0f172a;   /* slate-900 */
   --surface: #ffffff;      /* cards, panels */
@@ -19,6 +23,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
+    --scrollbar: #334155;
     --background: #0f172a;
     --foreground: #f1f5f9;
     --surface: #162036;
@@ -42,4 +48,11 @@ body {
 :focus-visible {
   outline: 2px solid #3b82f6;
   outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Thin scrollbars in the theme's colours, no arrow buttons (standard properties: Chrome, Edge, Firefox) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
 }
