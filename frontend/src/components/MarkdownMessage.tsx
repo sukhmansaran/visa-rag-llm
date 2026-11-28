@@ -2,25 +2,65 @@
 
 import React from "react";
 
+/** A page the answer cites; `numbers` are the [Source N] numbers that refer to it (a page can be several). */
+export interface SourceRef {
+    url: string;
+    title?: string;
+    number?: number;
+    numbers?: number[];
+}
+
 interface MarkdownMessageProps {
     content: string;
     isStreaming?: boolean;
+    sources?: SourceRef[];
+}
+
+const CITATION = /^\[Sources?\s*(\d+(?:\s*,\s*\d+)*)\]$/;
+const SAFE_SOURCE_URL = /^https:\/\/[^\s]+$/i;
+
+/** "[Source 1]" / "[Sources 1, 3]" as small numbered links to the cited page (plain numbers when it isn't known). */
+function renderCitation(numbers: number[], sources: SourceRef[] | undefined, key: number): React.ReactNode {
+    const find = (n: number) => sources?.find(s => s.number === n || s.numbers?.includes(n));
+    return (
+        <span key={key} className="inline-flex gap-0.5 whitespace-nowrap align-text-top">
+            {numbers.map(n => {
+                const source = find(n);
+                const style = "inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-md text-[11px] font-semibold align-text-top bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                return source && SAFE_SOURCE_URL.test(source.url) ? (
+                    <a key={n} href={source.url} target="_blank" rel="noopener noreferrer"
+                        aria-label={`Source ${n}: ${source.title || "official page"}`} title={source.title || undefined}
+                        className={`${style} hover:border-primary hover:text-primary transition-colors`}>
+                        {n}
+                    </a>
+                ) : (
+                    <span key={n} aria-label={`Source ${n}`} className={style}>{n}</span>
+                );
+            })}
+        </span>
+    );
 }
 
 /**
- * Parses inline formatting like **bold**, *italic*, `code`, and [links](url).
+ * Parses inline formatting like **bold**, *italic*, `code`, [links](url) and [Source N] citations.
  */
-function renderInlineFormatting(text: string): React.ReactNode[] {
+function renderInlineFormatting(text: string, sources?: SourceRef[]): React.ReactNode[] {
     // Regex matches:
     // 1. **bold**
     // 2. *italic* or _italic_
     // 3. `inline code`
-    // 4. [text](url)
-    const regex = /(\*\*[^*]+?\*\*|\*[^*]+?\*|`[^`]+?`|\[[^\]]+?\]\([^)]+?\))/g;
+    // 4. [Source N] / [Sources N, M] (before links: it has no "(url)")
+    // 5. [text](url)
+    const regex = /(\*\*[^*]+?\*\*|\*[^*]+?\*|`[^`]+?`|\[Sources?\s*\d+(?:\s*,\s*\d+)*\]|\[[^\]]+?\]\([^)]+?\))/g;
     const parts = text.split(regex);
 
     return parts.map((part, index) => {
         if (!part) return null;
+
+        const citation = part.match(CITATION);
+        if (citation) {
+            return renderCitation(citation[1].split(",").map(n => Number(n.trim())), sources, index);
+        }
 
         // Bold: **text**
         if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
@@ -107,10 +147,10 @@ function normalizeMarkdownText(rawText: string): string {
     return text;
 }
 
-export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) {
+export function MarkdownMessage({ content, isStreaming, sources }: MarkdownMessageProps) {
     if (!content) {
         return isStreaming ? (
-            <span className="inline-block w-1.5 h-4 ml-0.5 bg-primary animate-pulse rounded-sm align-middle" />
+            <span className="inline-block w-1.5 h-4 ml-0.5 bg-primary animate-pulse motion-reduce:animate-none rounded-sm align-middle" aria-hidden />
         ) : null;
     }
 
@@ -130,7 +170,7 @@ export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) 
                         <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                             <span className="mt-2 h-1.5 w-1.5 rounded-full bg-primary/70 shrink-0" />
                             <div className="flex-1 min-w-0">
-                                {renderInlineFormatting(item)}
+                                {renderInlineFormatting(item, sources)}
                             </div>
                         </li>
                     ))}
@@ -145,7 +185,7 @@ export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) 
                                 {idx + 1}.
                             </span>
                             <div className="flex-1 min-w-0">
-                                {renderInlineFormatting(item)}
+                                {renderInlineFormatting(item, sources)}
                             </div>
                         </li>
                     ))}
@@ -193,7 +233,7 @@ export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) 
         if (line.startsWith("### ")) {
             elements.push(
                 <h4 key={`h3-${i}`} className="font-semibold text-sm text-slate-900 dark:text-white mt-3 mb-1">
-                    {renderInlineFormatting(line.slice(4))}
+                    {renderInlineFormatting(line.slice(4), sources)}
                 </h4>
             );
             continue;
@@ -203,7 +243,7 @@ export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) 
         if (line.startsWith("## ")) {
             elements.push(
                 <h3 key={`h2-${i}`} className="font-bold text-base text-slate-900 dark:text-white mt-3.5 mb-1.5">
-                    {renderInlineFormatting(line.slice(3))}
+                    {renderInlineFormatting(line.slice(3), sources)}
                 </h3>
             );
             continue;
@@ -213,7 +253,7 @@ export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) 
         if (line.startsWith("# ")) {
             elements.push(
                 <h2 key={`h1-${i}`} className="font-bold text-lg text-slate-900 dark:text-white mt-4 mb-2">
-                    {renderInlineFormatting(line.slice(2))}
+                    {renderInlineFormatting(line.slice(2), sources)}
                 </h2>
             );
             continue;
@@ -222,7 +262,7 @@ export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) 
         // Regular paragraph
         elements.push(
             <p key={`p-${i}`} className="text-sm leading-relaxed text-slate-800 dark:text-slate-200 my-1">
-                {renderInlineFormatting(line)}
+                {renderInlineFormatting(line, sources)}
             </p>
         );
     }
@@ -233,7 +273,7 @@ export function MarkdownMessage({ content, isStreaming }: MarkdownMessageProps) 
         <div className="space-y-1">
             {elements}
             {isStreaming && (
-                <span className="inline-block w-1.5 h-4 ml-0.5 bg-primary animate-pulse rounded-sm align-middle" />
+                <span className="inline-block w-1.5 h-4 ml-0.5 bg-primary animate-pulse motion-reduce:animate-none rounded-sm align-middle" aria-hidden />
             )}
         </div>
     );
