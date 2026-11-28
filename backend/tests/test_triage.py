@@ -66,8 +66,10 @@ def test_the_chat_pages_suggested_questions_are_plain_fast_questions():
     import re
 
     page = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "app" / "chat" / "page.tsx").read_text(encoding="utf-8")
-    suggestions = re.findall(r'handleQuickQuestion\("([^"]+)"\)', page)
-    assert len(suggestions) >= 3
+    # The page keeps them in one list (2026-11-28 UI work; before that, one handleQuickQuestion("...") per button)
+    block = re.search(r"SUGGESTED_QUESTIONS\s*=\s*\[(.*?)\];", page, re.S)
+    suggestions = re.findall(r'"([^"]+\?)"', block.group(1)) if block else re.findall(r'handleQuickQuestion\("([^"]+)"\)', page)
+    assert len(suggestions) >= 3, "the chat page's suggested questions weren't found: update this test with the page"
     for question in suggestions:
         assert triage(question).path == FAST, (question, triage(question))
 

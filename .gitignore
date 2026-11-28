@@ -100,3 +100,6 @@ old_commit_history.txt
 *.local.md
 scratch/
 tmp/
+
+# End-to-end run output (scripts/e2e_run.py): traces, screenshots, logs
+**/e2e_artifacts/
