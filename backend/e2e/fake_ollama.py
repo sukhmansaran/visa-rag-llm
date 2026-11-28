@@ -95,6 +95,37 @@ def plain_answer(conversation: str, question: str) -> str:
     return f"{sentence} [Source {number}]"
 
 
+def sop_draft(prompt: str) -> str:
+    """A short statement of purpose naming the school and program from the sop_draft prompt."""
+    # The prompt's bullet lines ("- University: ...", "- Program: ..."), not its "**Target Program:**" heading
+    university = re.search(r"^\s*-\s*University:\s*(.+)$", prompt, re.M)
+    program = re.search(r"^\s*-\s*Program:\s*(.+)$", prompt, re.M)
+    school = university.group(1).strip() if university else "the university"
+    course = program.group(1).strip() if program else "the program"
+    # sop_generator.py refuses a draft under 300 words (and retries once), so this one is a realistic length
+    paragraphs = [
+        f"I am applying to the {course} program at {school} because it matches the work I want to do and the "
+        "skills I want to build over the next few years. This statement explains my background, why I chose this "
+        "program and this school, and what I plan to do after I graduate.",
+        "During my undergraduate studies I built a strong base in the core subjects this program develops. I took "
+        "every course I could in the area, completed a final-year project that applied those ideas to a real "
+        "problem, and learned how much I still had to learn. My grades improved each year as I found the parts of "
+        "the field I enjoy most.",
+        "After graduating I worked for two years, which showed me where my knowledge stops. I worked with "
+        "experienced engineers, took responsibility for small projects, and saw how the problems taught in "
+        "class appear in practice. That experience is the main reason I want to return to study now.",
+        f"I chose {school} because of the depth of its courses and the chance to learn from people doing current "
+        f"work in this area. The structure of the {course} program, with its mix of coursework and a project, fits "
+        "the way I learn best, and it would let me focus on the problems I care about.",
+        "I have planned how to pay for my studies and living costs, and my family supports this step. I understand "
+        "the conditions of a study permit and I intend to follow them throughout my program.",
+        f"After completing the {course} program, I plan to return home and apply what I learned in my field. The "
+        "skills from this program are in demand there, and I want to use them to grow in my career and help the "
+        "people I work with. Thank you for considering my application.",
+    ]
+    return "\n\n".join(paragraphs)
+
+
 def _last_user(messages: list) -> str:
     for message in reversed(messages):
         if message.get("role") == "user":
@@ -198,6 +229,8 @@ class Handler(BaseHTTPRequestHandler):
             title = schema.get("title", "")
             content = json.dumps(structured(title, schema, messages, conversation))
             kind = f"structured:{title}"
+        elif "Write a Statement of Purpose" in _last_user(messages):
+            content, kind = sop_draft(_last_user(messages)), "sop"
         else:
             content, kind = plain_answer(conversation, _question(_last_user(messages))), "answer"
         log({"api": "chat", "kind": kind, "model": request.get("model"), "stream": bool(request.get("stream")),
