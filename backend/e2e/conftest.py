@@ -92,20 +92,55 @@ def session_page(browser_context, recorder):
 def account(session_page):
     """A new account, created through the sign-up page; the session stays signed in for the run."""
     email = f"e2e-{int(time.time())}@example.com"
-    page = session_page
-    page.goto("/signup?redirect=/chat")
-    page.get_by_label("Email address").fill(email)
-    page.get_by_label("Password", exact=True).fill(PASSWORD)
-    page.get_by_label("Confirm password").fill(PASSWORD)
-    page.get_by_role("button", name="Create account").click()
-    # The path, not a pattern over the whole address: "/signup?redirect=/chat" already contains "/chat", and
-    # matching it returned before sign-up finished (the next navigation then cancelled it)
-    wait_for_path(page, "/chat")
+    # sign_up waits on the path, not a pattern over the whole address: "/signup?redirect=/chat" already contains
+    # "/chat", and matching it returned before sign-up finished (the next navigation then cancelled it)
+    sign_up(session_page, email)
     return {"email": email, "password": PASSWORD}
 
 
 def wait_for_path(page: Page, path: str, timeout: float = 30_000) -> None:
     page.wait_for_url(lambda url: urlsplit(url).path == path, timeout=timeout)
+
+
+def sign_up(page: Page, email: str, redirect: str = "/chat") -> None:
+    page.goto(f"/signup?redirect={redirect}")
+    page.get_by_label("Email address").fill(email)
+    page.get_by_label("Password", exact=True).fill(PASSWORD)
+    page.get_by_label("Confirm password").fill(PASSWORD)
+    page.get_by_role("button", name="Create account").click()
+    wait_for_path(page, redirect)
+
+
+def promote_to_admin(email: str) -> None:
+    """Make an account an administrator, in the e2e database only (as scripts/create_admin.py --promote would)."""
+    import psycopg2
+
+    url = urlsplit(os.environ["DATABASE_URL"].replace("+asyncpg", ""))
+    if url.path.lstrip("/") != "visa_chatbot_e2e":
+        raise RuntimeError(f"refusing to change users outside visa_chatbot_e2e (DATABASE_URL names {url.path})")
+    conn = psycopg2.connect(dbname="visa_chatbot_e2e", user=url.username, password=url.password,
+                            host=url.hostname, port=url.port or 5432)
+    with conn, conn.cursor() as cur:
+        cur.execute("UPDATE users SET is_admin = TRUE WHERE email = %s", (email,))
+        if cur.rowcount != 1:
+            raise RuntimeError(f"no user {email} to promote")
+    conn.close()
+
+
+@pytest.fixture
+def fresh_page(browser_context, request):
+    """A second, separate browser session (its own cookies). Failure evidence: screenshot and page HTML."""
+    context = browser_context.browser.new_context(base_url=BASE_URL, viewport={"width": 1280, "height": 860})
+    context.set_default_timeout(20_000)
+    page = context.new_page()
+    yield page
+    rep = getattr(request.node, "rep_call", None)
+    if rep is not None and rep.failed:
+        folder = ARTIFACTS / re.sub(r"[^\w.-]+", "_", request.node.name)
+        folder.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(folder / "failure.png"), full_page=True)
+        (folder / "page.html").write_text(page.content(), encoding="utf-8")
+    context.close()
 
 
 @pytest.fixture

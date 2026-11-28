@@ -6,6 +6,7 @@ The flows share one signed-in session (conftest.account) and run in file order.
 """
 
 import re
+import time
 
 from playwright.sync_api import Page, expect
 
@@ -104,6 +105,48 @@ def test_account_page_shows_the_signed_in_user(page: Page, account):
     page.goto("/account")
     expect(page.get_by_text(f"Signed in as {account['email']}")).to_be_visible()
     expect(page.get_by_role("button", name="Download my data")).to_be_enabled()
+
+
+def test_sop_draft_is_written_edited_and_saved(page: Page):
+    page.goto("/sop")
+    page.get_by_label("University or school").fill("University of Toronto")
+    page.get_by_label("Program", exact=True).fill("MEng Electrical and Computer Engineering")
+    page.get_by_role("button", name="Write a draft").click()
+
+    editor = page.get_by_label("Your Statement of Purpose draft")
+    expect(editor, "the draft names the school").to_have_value(re.compile("University of Toronto"), timeout=60_000)
+    expect(page.get_by_text(re.compile(r"Version 1, saved"))).to_be_visible()
+
+    editor.fill(editor.input_value() + "\n\nI added this line myself.")
+    expect(page.get_by_text("Unsaved edits")).to_be_visible()
+    page.get_by_role("button", name="Save edits").click()
+    expect(page.get_by_role("status")).to_contain_text("Saved.")
+    expect(page.get_by_text(re.compile(r"Version 2, saved")), "saving makes a new version").to_be_visible()
+    expect(page.get_by_text("Unsaved edits")).to_have_count(0)
+
+
+def test_a_user_who_is_not_an_administrator_is_turned_away_from_admin(page: Page):
+    page.goto("/admin")
+    expect(page.get_by_text("This page is for administrators only.")).to_be_visible()
+    expect(page.get_by_role("tab")).to_have_count(0)
+
+
+def test_an_administrator_sees_the_traces_and_the_review_queue(fresh_page: Page):
+    from conftest import promote_to_admin, sign_up
+
+    email = f"admin-{int(time.time())}@example.com"
+    sign_up(fresh_page, email, redirect="/dashboard")
+    promote_to_admin(email)
+    fresh_page.goto("/admin")
+    expect(fresh_page.get_by_role("link", name="Admin"), "the sidebar shows Admin to administrators").to_be_visible()
+    expect(fresh_page.get_by_role("tab", name="Review queue")).to_have_attribute("aria-selected", "true")
+    expect(fresh_page.get_by_text(re.compile("Nothing is waiting for review"))).to_be_visible()
+
+    fresh_page.get_by_role("tab", name="Request traces").click()
+    traces = fresh_page.locator("button").filter(has_text=re.compile(r"model calls"))
+    expect(traces.first, "the earlier chats left traces").to_be_visible()
+    traces.first.click()
+    expect(fresh_page.get_by_text(re.compile(r"^Steps \(\d+\)$")), "the opened trace scrolls into view").to_be_in_viewport()
 
 
 def test_after_logging_out_pages_ask_to_sign_in(page: Page):

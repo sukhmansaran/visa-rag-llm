@@ -43,7 +43,9 @@ export async function streamDirectAnswer(
     signal?: AbortSignal,
 ): Promise<string | null> {
     const response = await apiFetch("/api/v1/chat/answer/stream", { method: "POST", body: JSON.stringify(body), signal });
-    if (!response.ok || !response.body) throw new JobRequestError(`Could not start the answer (HTTP ${response.status})`, response.status);
+    if (!response.ok || !response.body) {
+        throw new JobRequestError(`the answer service didn't respond (error ${response.status}). Please try again in a minute`, response.status);
+    }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -84,7 +86,8 @@ export async function startAnswerJob(body: {
     if (!response.ok) {
         // A limit refusal (429, M1.4) explains itself; show the server's words
         const detail = response.status === 429 ? await response.json().then(b => b?.detail).catch(() => null) : null;
-        throw new JobRequestError(typeof detail === "string" ? detail : `Could not start the answer (HTTP ${response.status})`,
+        throw new JobRequestError(typeof detail === "string" ? detail
+            : `the answer service didn't respond (error ${response.status}). Please try again in a minute`,
             response.status);
     }
     return response.json();
