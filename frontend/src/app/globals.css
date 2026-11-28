@@ -2,19 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Colour tokens. Pages use these (bg-surface, border-line, text-muted, ...) instead of fixed colours, so a card is
+ * readable in both themes: a hard-coded bg-white card in dark mode got white headings (the dark foreground) on white.
+ * Text tokens meet 4.5:1 on their surface in both themes.
+ */
 :root {
   --background: #ffffff;
-  --foreground: #0f172a;
+  --foreground: #0f172a;   /* slate-900 */
+  --surface: #ffffff;      /* cards, panels */
+  --surface-muted: #f8fafc;/* insets inside a card */
+  --line: #e2e8f0;         /* slate-200: borders and dividers */
+  --muted: #475569;        /* slate-600: secondary text, 7.6:1 on white */
+  --subtle: #64748b;       /* slate-500: captions and hints, 4.8:1 on white */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0f172a;
-    --foreground: #f8fafc;
+    --foreground: #f1f5f9;
+    --surface: #162036;
+    --surface-muted: #1e293b;
+    --line: #2a364d;
+    --muted: #cbd5e1;      /* 11:1 on the dark surface */
+    --subtle: #94a3b8;     /* 6.3:1 on the dark surface */
   }
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
+}
+
+/* Browser-drawn parts carry the palette too */
+::selection {
+  background: rgb(59 130 246 / 0.25);
+}
+
+:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
 }

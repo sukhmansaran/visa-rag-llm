@@ -37,28 +37,30 @@ function LoginPageForm() {
             <div className="w-full max-w-md space-y-8 rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
                 <div className="text-center">
                     <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30">
-                        <ShieldCheck className="h-8 w-8 text-blue-400" />
+                        <ShieldCheck className="h-8 w-8 text-blue-400" aria-hidden />
                     </div>
-                    <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-white">Sign in to Pendu</h2>
+                    <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white">Sign in to Pendu</h1>
                     <p className="mt-2 text-sm text-slate-400">
-                        Deterministic Canadian Immigration Intelligence
+                        Answers to Canadian study and visa questions, from official IRCC pages
                     </p>
                 </div>
 
                 {error && (
-                    <div className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-950/40 p-3 text-sm text-red-400">
-                        <AlertCircle className="h-5 w-5 shrink-0" />
+                    <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-950/40 p-3 text-sm text-red-300">
+                        <AlertCircle className="h-5 w-5 shrink-0" aria-hidden />
                         <span>{error}</span>
                     </div>
                 )}
 
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <label htmlFor="email" className="block text-sm font-medium text-slate-300">
                             Email address
                         </label>
                         <input
+                            id="email"
                             type="email"
+                            autoComplete="email"
                             required
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
@@ -68,11 +70,13 @@ function LoginPageForm() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <label htmlFor="password" className="block text-sm font-medium text-slate-300">
                             Password
                         </label>
                         <input
+                            id="password"
                             type="password"
+                            autoComplete="current-password"
                             required
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -88,19 +92,19 @@ function LoginPageForm() {
                     >
                         {loading ? (
                             <>
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                                Authenticating...
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                                Signing in…
                             </>
                         ) : (
                             <>
-                                Sign In
-                                <ArrowRight className="h-4 w-4" />
+                                Sign in
+                                <ArrowRight className="h-4 w-4" aria-hidden />
                             </>
                         )}
                     </button>
                 </form>
 
-                <div className="text-center text-xs text-slate-400">
+                <div className="text-center text-sm text-slate-400">
                     Don&apos;t have an account?{" "}
                     <Link
                         href={`/signup?redirect=${encodeURIComponent(redirectUrl)}`}

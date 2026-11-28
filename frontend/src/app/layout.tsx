@@ -6,8 +6,8 @@ import { Sidebar } from "@/components/layout/Sidebar";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-    title: "Pendu | Deterministic Visa RAG",
-    description: "High-accuracy, low-cost visa and study abroad assistant.",
+    title: "Pendu | Canadian study permit and visa answers",
+    description: "Answers to Canadian study permit, work and visa questions from official IRCC pages, with sources. Information, not legal advice.",
 };
 
 export default function RootLayout({

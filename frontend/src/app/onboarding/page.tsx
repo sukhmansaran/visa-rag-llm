@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, User, GraduationCap, Clock, Wallet, FileText } from "lucide-react";
+import { ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { apiFetch, isAuthenticated } from "@/lib/auth";
+import { SignInPrompt } from "@/components/SignInPrompt";
 
 /** Convert a GPA on the user's chosen scale to the backend's 10-point scale; null if invalid. */
 function toTenPointGpa(raw: string, scale: string): number | null {
@@ -15,186 +16,180 @@ function toTenPointGpa(raw: string, scale: string): number | null {
     return Math.round((value / max) * 10 * 100) / 100;
 }
 
+const DEGREES = [
+    { value: "Bachelors", label: "Bachelor's degree" },
+    { value: "Masters", label: "Master's degree" },
+    { value: "PhD", label: "Doctorate (PhD)" },
+    { value: "Diploma", label: "College diploma or certificate" },
+];
+const SPONSORS = [
+    { value: "Parents", label: "Parents or family" },
+    { value: "Self", label: "My own savings" },
+    { value: "Loan", label: "Education loan" },
+    { value: "Company", label: "Employer or scholarship" },
+];
+const EMPTY_FORM = { country: "Canada", degree: "", gpa: "", gpaScale: "10", workExperienceYears: "", sponsor: "", exams: "" };
+// Only filled in when the visitor asks for it, and labelled as a sample
+const SAMPLE_FORM = { country: "Canada", degree: "Masters", gpa: "8.0", gpaScale: "10", workExperienceYears: "1", sponsor: "Parents", exams: "IELTS 7.5" };
+
 export default function OnboardingPage() {
     const router = useRouter();
-    const [loading, setLoading] = useState(false);
-    const [formData, setFormData] = useState({
-        country: "Canada",
-        degree: "Masters",
-        gpa: "8.0",
-        gpaScale: "10",
-        workExperienceYears: "0",
-        sponsor: "Parents",
-        exams: "IELTS 7.5",
-    });
+    const [signedIn, setSignedIn] = useState<boolean | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [hasSaved, setHasSaved] = useState(false);
+    const [formData, setFormData] = useState(EMPTY_FORM);
+
+    // A saved profile opens with its answers, so "Update your profile" doesn't start from nothing
+    useEffect(() => {
+        const authed = isAuthenticated();
+        setSignedIn(authed);
+        if (!authed) return;
+        apiFetch("/api/v1/profile").then(async (res) => {
+            if (res.status === 401) return setSignedIn(false);
+            if (!res.ok) return;
+            const p = await res.json();
+            if (!p?.education_level) return;
+            const degree = DEGREES.find(d => d.value.toLowerCase() === String(p.education_level).toLowerCase())?.value ?? "";
+            setFormData({
+                country: "Canada",
+                degree,
+                gpa: typeof p.gpa === "number" ? String(p.gpa) : "",
+                gpaScale: "10",
+                workExperienceYears: typeof p.work_experience === "number" ? String(p.work_experience) : "",
+                sponsor: p.test_scores?.sponsor ?? "",
+                exams: p.test_scores?.language ?? "",
+            });
+            setHasSaved(true);
+        }).catch(() => { /* offline: the empty form still works */ });
+    }, []);
+
+    const set = (key: keyof typeof EMPTY_FORM) =>
+        (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFormData({ ...formData, [key]: e.target.value });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setLoading(true);
-
-        localStorage.setItem("user_profile", JSON.stringify(formData));
-
-        if (isAuthenticated()) {
-            try {
-                const gpaScale10 = toTenPointGpa(formData.gpa, formData.gpaScale);
-                const workYears = parseInt(formData.workExperienceYears, 10);
-
-                const res = await apiFetch("/api/v1/profile", {
-                    method: "PUT",
-                    body: JSON.stringify({
-                        education_level: formData.degree.toLowerCase(),
-                        gpa: gpaScale10,
-                        work_experience: Number.isNaN(workYears) ? null : Math.max(0, workYears),
-                        target_countries: { primary: formData.country },
-                        test_scores: { language: formData.exams, sponsor: formData.sponsor },
-                    }),
-                });
-
-                if (res.ok) {
-                    const profileData = await res.json();
-                    if (profileData?.id) {
-                        sessionStorage.setItem("user_profile_id", String(profileData.id));
-                    }
-                }
-            } catch (err) {
-                console.warn("Could not sync profile to backend API:", err);
-            }
+        setError(null);
+        const gpaScale10 = formData.gpa ? toTenPointGpa(formData.gpa, formData.gpaScale) : null;
+        if (formData.gpa && gpaScale10 === null) {
+            setError(`Your grade must be a number between 0 and ${formData.gpaScale === "100" ? "100" : formData.gpaScale}.`);
+            return;
         }
-
-        router.push("/visa-risk");
+        setSaving(true);
+        localStorage.setItem("user_profile", JSON.stringify(formData));
+        const workYears = parseInt(formData.workExperienceYears, 10);
+        try {
+            const res = await apiFetch("/api/v1/profile", {
+                method: "PUT",
+                body: JSON.stringify({
+                    education_level: formData.degree.toLowerCase(),
+                    gpa: gpaScale10,
+                    work_experience: Number.isNaN(workYears) ? null : Math.max(0, workYears),
+                    target_countries: { primary: formData.country },
+                    test_scores: { language: formData.exams, sponsor: formData.sponsor },
+                }),
+            });
+            if (res.status === 401) {
+                setSignedIn(false);
+                return;
+            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const profileData = await res.json();
+            if (profileData?.id) sessionStorage.setItem("user_profile_id", String(profileData.id));
+            router.push("/visa-risk");
+        } catch {
+            setError("Your profile couldn't be saved. Check your connection and try again.");
+        } finally {
+            setSaving(false);
+        }
     };
 
+    if (signedIn === false) {
+        return <SignInPrompt title="Check your visa risk" redirect="/onboarding"
+            purpose="Create a free account to save your profile. Pendu then estimates where your study permit application looks strong and what to fix first." />;
+    }
+
+    const field = "w-full min-h-11 px-3 rounded-lg border border-line bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/40";
+    const label = "block text-sm font-semibold mb-1.5";
+    const hint = "mt-1 text-xs text-subtle";
+
     return (
-        <div className="max-w-2xl mx-auto py-12 px-4">
-            <Link href="/" className="inline-flex items-center text-sm text-slate-500 hover:text-primary mb-8">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+        <div className="max-w-2xl mx-auto py-8 md:py-12 px-4">
+            <Link href={hasSaved ? "/visa-risk" : "/"} className="inline-flex items-center min-h-10 text-sm text-muted hover:text-blue-700 dark:hover:text-blue-300 mb-6">
+                <ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {hasSaved ? "Back to your estimate" : "Back to home"}
             </Link>
 
             <div className="space-y-2 mb-8">
-                <h2 className="text-3xl font-bold tracking-tight">Create Your Profile</h2>
-                <p className="text-slate-500">
-                    Provide your academic and financial details to compute your visa risk.
+                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">{hasSaved ? "Update your profile" : "Your profile"}</h1>
+                <p className="text-muted">
+                    For a study permit in Canada. Pendu uses these answers to estimate your visa risk with fixed rules,
+                    and to tailor answers in the chat. About two minutes.
                 </p>
+                {!hasSaved && (
+                    <button type="button" onClick={() => setFormData(SAMPLE_FORM)}
+                        className="text-sm font-semibold text-blue-700 hover:underline underline-offset-2 dark:text-blue-300">
+                        Just looking? Fill in a sample profile
+                    </button>
+                )}
             </div>
+
+            {error && (
+                <div role="alert" className="mb-6 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}
+                </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Destination */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium flex items-center gap-2">
-                            <User className="h-4 w-4" /> Destination Country
-                        </label>
-                        <select
-                            className="w-full p-2 rounded-md border border-slate-200 dark:bg-slate-900 dark:border-slate-800"
-                            value={formData.country}
-                            onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                        >
-                            <option value="Canada">Canada</option>
-                            {/* Other countries hidden — Canada-only focus
-                            <option value="UK">United Kingdom</option>
-                            <option value="USA">USA</option>
-                            <option value="Australia">Australia</option>
-                            */}
+                    <div>
+                        <label htmlFor="degree" className={label}>Program you&apos;re applying to</label>
+                        <select id="degree" required className={field} value={formData.degree} onChange={set("degree")}>
+                            <option value="" disabled>Choose one</option>
+                            {DEGREES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
                         </select>
                     </div>
 
-                    {/* Degree */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium flex items-center gap-2">
-                            <GraduationCap className="h-4 w-4" /> Target Degree
-                        </label>
-                        <select
-                            className="w-full p-2 rounded-md border border-slate-200 dark:bg-slate-900 dark:border-slate-800"
-                            value={formData.degree}
-                            onChange={(e) => setFormData({ ...formData, degree: e.target.value })}
-                        >
-                            <option value="Bachelors">Bachelors</option>
-                            <option value="Masters">Masters</option>
-                            <option value="PhD">PhD</option>
-                            <option value="Diploma">Diploma</option>
-                        </select>
-                    </div>
-
-                    {/* GPA */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium flex items-center gap-2">
-                            <FileText className="h-4 w-4" /> GPA / Percentage
-                        </label>
+                    <div>
+                        <label htmlFor="gpa" className={label}>Your grades so far</label>
                         <div className="flex gap-2">
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                className="w-full p-2 rounded-md border border-slate-200 dark:bg-slate-900 dark:border-slate-800"
+                            <input id="gpa" type="text" inputMode="decimal" className={field} aria-describedby="gpa-hint"
                                 placeholder={formData.gpaScale === "100" ? "e.g. 78" : formData.gpaScale === "4" ? "e.g. 3.4" : "e.g. 8.5"}
-                                value={formData.gpa}
-                                onChange={(e) => setFormData({ ...formData, gpa: e.target.value })}
-                            />
-                            <select
-                                aria-label="GPA scale"
-                                className="p-2 rounded-md border border-slate-200 dark:bg-slate-900 dark:border-slate-800"
-                                value={formData.gpaScale}
-                                onChange={(e) => setFormData({ ...formData, gpaScale: e.target.value })}
-                            >
+                                value={formData.gpa} onChange={set("gpa")} />
+                            <select aria-label="Grade scale" className={`${field} w-auto`} value={formData.gpaScale} onChange={set("gpaScale")}>
                                 <option value="10">out of 10</option>
                                 <option value="4">out of 4</option>
                                 <option value="100">percent</option>
                             </select>
                         </div>
+                        <p id="gpa-hint" className={hint}>Your GPA or percentage in your last degree.</p>
                     </div>
 
-                    {/* Work experience (the backend's gap-year assessment is based on this) */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium flex items-center gap-2">
-                            <Clock className="h-4 w-4" /> Work Experience Since Graduation (Years)
-                        </label>
-                        <input
-                            type="number"
-                            min={0}
-                            className="w-full p-2 rounded-md border border-slate-200 dark:bg-slate-900 dark:border-slate-800"
-                            placeholder="0"
-                            value={formData.workExperienceYears}
-                            onChange={(e) => setFormData({ ...formData, workExperienceYears: e.target.value })}
-                        />
+                    <div>
+                        <label htmlFor="work" className={label}>Years you&apos;ve worked since your last degree</label>
+                        <input id="work" type="number" min={0} inputMode="numeric" className={field} aria-describedby="work-hint"
+                            placeholder="0" value={formData.workExperienceYears} onChange={set("workExperienceYears")} />
+                        <p id="work-hint" className={hint}>Enter 0 if you haven&apos;t worked. An officer may ask what you did after graduating.</p>
                     </div>
 
-                    {/* Sponsor */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium flex items-center gap-2">
-                            <Wallet className="h-4 w-4" /> Financial Sponsor
-                        </label>
-                        <select
-                            className="w-full p-2 rounded-md border border-slate-200 dark:bg-slate-900 dark:border-slate-800"
-                            value={formData.sponsor}
-                            onChange={(e) => setFormData({ ...formData, sponsor: e.target.value })}
-                        >
-                            <option value="Parents">Parents</option>
-                            <option value="Self">Self</option>
-                            <option value="Loan">Education Loan</option>
-                            <option value="Company">Company Sponsored</option>
+                    <div>
+                        <label htmlFor="sponsor" className={label}>Who pays for your studies</label>
+                        <select id="sponsor" required className={field} value={formData.sponsor} onChange={set("sponsor")}>
+                            <option value="" disabled>Choose one</option>
+                            {SPONSORS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                         </select>
                     </div>
 
-                    {/* Exams */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium flex items-center gap-2">
-                            <FileText className="h-4 w-4" /> Language Exams
-                        </label>
-                        <input
-                            type="text"
-                            className="w-full p-2 rounded-md border border-slate-200 dark:bg-slate-900 dark:border-slate-800"
-                            placeholder="IELTS 7.5 / TOEFL 100"
-                            value={formData.exams}
-                            onChange={(e) => setFormData({ ...formData, exams: e.target.value })}
-                        />
+                    <div className="md:col-span-2">
+                        <label htmlFor="exams" className={label}>Language test results</label>
+                        <input id="exams" type="text" className={field} aria-describedby="exams-hint"
+                            placeholder="e.g. IELTS 7.5 or CELPIP 9" value={formData.exams} onChange={set("exams")} />
+                        <p id="exams-hint" className={hint}>Leave empty if you haven&apos;t taken a test yet.</p>
                     </div>
                 </div>
 
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 bg-primary text-white font-bold rounded-md hover:bg-primary/90 transition-opacity disabled:opacity-50"
-                >
-                    {loading ? "Computing Risk Analysis..." : "Continue to Risk Analysis"}
+                <button type="submit" disabled={saving}
+                    className="w-full min-h-12 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50">
+                    {saving ? "Saving your profile…" : hasSaved ? "Save and see my estimate" : "See my risk estimate"}
                 </button>
             </form>
         </div>
