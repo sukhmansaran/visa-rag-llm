@@ -16,7 +16,7 @@ from app.api.v1 import (
     auth, health, chat, ingest, profile, documents, 
     watchlist_api, notifications, payments, reviews, devices, files,
     tourist_visa, travel, travel_costs, travel_packages, tour_packages,
-    applications, visa_risk, subscription, crawler, admin_traces, admin_review, chat_jobs, account
+    applications, readiness, subscription, crawler, admin_traces, admin_review, chat_jobs, account
 )
 
 # Setup logging
@@ -105,9 +105,9 @@ app.include_router(travel_costs.router, prefix=settings.API_V1_PREFIX)
 app.include_router(travel_packages.router, prefix=settings.API_V1_PREFIX)
 app.include_router(tour_packages.router, prefix=settings.API_V1_PREFIX)  # INTEGRATED endpoint
 
-# Application Tracker, Visa Risk & Subscription
+# Application Tracker, Study Permit Readiness & Subscription
 app.include_router(applications.router, prefix=settings.API_V1_PREFIX)
-app.include_router(visa_risk.router, prefix=settings.API_V1_PREFIX)
+app.include_router(readiness.router, prefix=settings.API_V1_PREFIX)
 app.include_router(subscription.router, prefix=settings.API_V1_PREFIX)
 
 # Crawler Pipeline

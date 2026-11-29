@@ -34,7 +34,7 @@ export default function LandingPage() {
                             </Link>
                             <Link href="/onboarding"
                                 className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/30 px-6 font-semibold hover:border-hi transition-colors">
-                                Check your visa risk
+                                Check your readiness
                             </Link>
                         </div>
                         <p className="text-sm text-rail-muted">Free. Information, not legal advice: for your own case, ask a licensed consultant (RCIC) or lawyer.</p>

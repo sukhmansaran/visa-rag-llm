@@ -8,7 +8,7 @@ Validates:
 4. Cross-user documents & SOP isolation: User A cannot read, edit, or delete User B's documents.
 5. Cross-user watchlist isolation: User A cannot access or delete User B's watchlist.
 6. Cross-user application tracking isolation: User A cannot access or delete User B's applications.
-7. Cross-user visa risk assessment isolation: User A cannot access User B's visa risk summary.
+7. Readiness isolation: the readiness check uses only the signed-in user's own profile.
 """
 
 import pytest
@@ -72,7 +72,7 @@ async def test_auth_missing_token_returns_401(client: AsyncClient):
         ("GET", "/api/v1/documents/"),
         ("GET", "/api/v1/watchlist"),
         ("GET", "/api/v1/applications"),
-        ("GET", "/api/v1/visa-risk/1"),
+        ("GET", "/api/v1/readiness"),
     ]
     for method, path in endpoints:
         if method == "GET":
@@ -356,35 +356,24 @@ async def test_cross_user_application_tracking_isolation(client: AsyncClient):
 
 
 # ==============================================================================
-# 7. Cross-User Visa Risk Assessment Isolation
+# 7. Readiness check isolation (replaces the visa risk score, 2026-11-29)
 # ==============================================================================
 
 @pytest.mark.asyncio
-async def test_cross_user_visa_risk_isolation(client: AsyncClient, db_session: AsyncSession):
-    """User B cannot view User A's visa risk summary."""
+async def test_readiness_uses_only_the_signed_in_users_profile(client: AsyncClient, db_session: AsyncSession):
+    """The check has no profile id to guess: User B sees their own (empty) details, never User A's figures."""
     user_a = await _register_and_login(client, "risk_a@test.com")
     user_b = await _register_and_login(client, "risk_b@test.com")
 
-    # Create profile for User A
-    profile_a = Profile(
-        user_id=user_a["id"],
-        first_name="Alice",
-        education_level="bachelor",
-        gpa=3.8,
-        work_experience=2,
-    )
-    db_session.add(profile_a)
+    db_session.add(Profile(user_id=user_a["id"], first_name="Alice", education_level="Masters", school_type="public",
+                           family_members=1, first_year_tuition_cad=31000, funds_available_cad=70000,
+                           study_province="ON", birth_year=1999))
     await db_session.commit()
-    await db_session.refresh(profile_a)
 
-    profile_id_a = profile_a.id
+    mine = await client.get("/api/v1/readiness", headers=user_a["headers"])
+    assert mine.status_code == 200 and mine.json()["has_details"] is True
+    assert "CAD 70,000" in mine.json()["items"][0]["detail"]
 
-    # User A can view their visa risk summary
-    risk_a = await client.get(f"/api/v1/visa-risk/{profile_id_a}", headers=user_a["headers"])
-    assert risk_a.status_code == 200
-    assert "overall_risk" in risk_a.json()
-
-    # User B tries to view User A's visa risk summary -> 403 Forbidden
-    risk_b = await client.get(f"/api/v1/visa-risk/{profile_id_a}", headers=user_b["headers"])
-    assert risk_b.status_code == 403
-    assert "Not authorized" in risk_b.json()["detail"]
+    theirs = await client.get("/api/v1/readiness", headers=user_b["headers"])
+    assert theirs.status_code == 200 and theirs.json()["has_details"] is False
+    assert all("70,000" not in item["detail"] and "31,000" not in item["detail"] for item in theirs.json()["items"])

@@ -101,8 +101,9 @@ async def close_rate_limit_redis() -> None:
     if client is not None:
         await client.aclose()
 REDIS_RETRY_SECONDS = 30
-# Credential-accepting endpoints share a strict per-IP bucket
-CREDENTIAL_ENDPOINTS = ("/auth/login", "/auth/signup", "/auth/refresh")
+# Credential-accepting endpoints share a strict per-IP bucket (the password change and account deletion check a
+# password too: a stolen session must not be able to guess it quickly)
+CREDENTIAL_ENDPOINTS = ("/auth/login", "/auth/signup", "/auth/refresh", "/account/password", "/account/delete")
 # Endpoints that start model work (seconds to minutes of CPU each): the strict per-user "llm" bucket.
 # Matched by exact path suffix, so polling/reconnect routes under them (e.g. /chat/jobs/{id}/events) are not
 # counted. /chat/jobs, /documents/sop/generate and /tour-packages/create were missing (2026-10-15 review).
@@ -118,7 +119,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     Redis-backed fixed-window counters shared across workers, with a bounded in-memory fallback.
 
     Per-route quotas:
-      - /auth/login, /auth/signup, /auth/refresh: 10 req/min, always keyed by client IP
+      - /auth/login, /auth/signup, /auth/refresh, /account/password, /account/delete: 10 req/min, always keyed by
+        client IP
       - Model-call endpoints (MODEL_CALL_ENDPOINTS: chat answers and jobs, SOP, itinerary, tour packages): 20 req/min
       - Default endpoints: 60 req/min
 

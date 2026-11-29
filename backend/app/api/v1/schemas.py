@@ -9,6 +9,15 @@ PASSWORD_MIN_LENGTH = 10
 PASSWORD_MAX_LENGTH = 128
 
 
+def check_password_strength(v: str) -> str:
+    """The minimum policy (A4), shared by signup and the password change."""
+    if not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
+        raise ValueError("Password must contain at least one letter and one number")
+    if len(set(v)) < 4:
+        raise ValueError("Password is too repetitive")
+    return v
+
+
 class SignupRequest(BaseModel):
     """Signup request schema with a minimum password policy (A4)."""
     email: EmailStr
@@ -22,11 +31,7 @@ class SignupRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def password_strength(cls, v: str) -> str:
-        if not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
-            raise ValueError("Password must contain at least one letter and one number")
-        if len(set(v)) < 4:
-            raise ValueError("Password is too repetitive")
-        return v
+        return check_password_strength(v)
 
 
 class LoginRequest(BaseModel):

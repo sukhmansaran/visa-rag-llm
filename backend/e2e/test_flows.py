@@ -104,7 +104,7 @@ def test_past_chats_open_an_earlier_chat_and_delete_it(page: Page):
     expect(page, "and takes it out of the address").not_to_have_url(re.compile(r"[?&]chat="))
 
 
-def test_profile_gives_a_risk_estimate(page: Page):
+def test_profile_leads_to_the_readiness_check_from_the_rules(page: Page):
     page.goto("/onboarding")
     expect(page.get_by_role("heading", name=re.compile("profile", re.I))).to_be_visible()
     page.get_by_label("Program you're applying to").select_option("Masters")
@@ -112,12 +112,27 @@ def test_profile_gives_a_risk_estimate(page: Page):
     page.get_by_label("Years you've worked since your last degree").fill("2")
     page.get_by_label("Who pays for your studies").select_option("Parents")
     page.get_by_label("Language test results").fill("IELTS 7.5")
-    page.get_by_role("button", name=re.compile("risk estimate|Save")).click()
+    page.get_by_role("button", name=re.compile("readiness|Save")).click()
 
-    wait_for_path(page, "/visa-risk")
-    expect(page.get_by_role("heading", name="Your visa risk estimate")).to_be_visible()
-    expect(page.get_by_text(re.compile(r"Profile strength \d+ / 100"))).to_be_visible()
-    expect(page.get_by_text(re.compile(r"^(Low|Medium|High) risk$"))).to_be_visible()
+    wait_for_path(page, "/readiness")
+    expect(page.get_by_role("heading", name="Study permit readiness")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"(Low|Medium|High) risk|/ 100"))).to_have_count(0)   # no invented score
+
+    # The details the rules need; the master's level comes from the profile just saved
+    page.get_by_label("Your school is").select_option("public")
+    page.get_by_label("Province or territory").select_option("ON")
+    page.get_by_label("Birth year").fill("2000")
+    page.get_by_label("First-year tuition (CAD)").fill("30000")
+    page.get_by_label("Money you can show (CAD)").fill("40000")
+    page.get_by_role("button", name="Save and check again").click()
+    expect(page.get_by_role("status")).to_contain_text("Saved")
+
+    items = page.locator("[data-testid=readiness-item]")
+    funds = items.filter(has_text="Proof of funds")
+    expect(funds, "40,000 is less than tuition plus a single person's living costs").to_have_attribute("data-status", "to_do")
+    expect(funds).to_contain_text("short")
+    expect(items.filter(has_text="Provincial attestation letter"), "a master's at a public school needs none")         .to_have_attribute("data-status", "met")
+    expect(page.get_by_test_id("readiness-summary")).to_contain_text("of 3 met")
 
 
 def test_saved_profile_opens_with_its_answers(page: Page):
@@ -182,6 +197,35 @@ def test_a_second_sop_draft_is_kept_beside_the_first(page: Page):
     drafts.filter(has_text="University of Toronto").get_by_role("button").first.click()
     expect(editor, "the first draft opens with its saved edit").to_have_value(re.compile("I added this line myself"))
     expect(page, "the open draft is kept in the address").to_have_url(re.compile(r"[?&]draft=\d+"))
+
+
+def test_account_name_and_password_change_ends_the_session(fresh_page: Page):
+    from conftest import PASSWORD, sign_up
+
+    email = f"account-{int(time.time())}@example.com"
+    new_password = "Fresh-pass-2027"
+    sign_up(fresh_page, email, redirect="/account")
+    expect(fresh_page.get_by_text(f"Signed in as {email}")).to_be_visible()
+
+    fresh_page.get_by_label("Your name").fill("Asha Verma")
+    fresh_page.get_by_role("button", name="Save name").click()
+    expect(fresh_page.get_by_role("status")).to_contain_text("Your name is saved")
+
+    fresh_page.get_by_label("Current password").fill(PASSWORD)
+    fresh_page.get_by_label("New password", exact=True).fill(new_password)
+    fresh_page.get_by_label("New password again").fill(new_password)
+    fresh_page.get_by_role("button", name="Change password").click()
+    wait_for_path(fresh_page, "/login")
+    expect(fresh_page.get_by_role("status"), "the sign-in page says why").to_contain_text("password was changed")
+
+    fresh_page.get_by_label("Email address").fill(email)
+    fresh_page.get_by_label("Password").fill(PASSWORD)
+    fresh_page.get_by_role("button", name="Sign in").click()
+    expect(fresh_page.get_by_role("alert"), "the old password no longer works").to_be_visible()
+    fresh_page.get_by_label("Password").fill(new_password)
+    fresh_page.get_by_role("button", name="Sign in").click()
+    wait_for_path(fresh_page, "/account")
+    expect(fresh_page.get_by_text("Asha Verma").first, "the saved name is shown").to_be_visible()
 
 
 def test_a_user_who_is_not_an_administrator_is_turned_away_from_admin(page: Page):

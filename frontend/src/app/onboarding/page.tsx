@@ -97,7 +97,7 @@ export default function OnboardingPage() {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const profileData = await res.json();
             if (profileData?.id) sessionStorage.setItem("user_profile_id", String(profileData.id));
-            router.push("/visa-risk");
+            router.push("/readiness");
         } catch {
             setError("Your profile couldn't be saved. Check your connection and try again.");
         } finally {
@@ -106,8 +106,8 @@ export default function OnboardingPage() {
     };
 
     if (signedIn === false) {
-        return <SignInPrompt title="Check your visa risk" redirect="/onboarding"
-            purpose="Create a free account to save your profile. Pendu then estimates where your study permit application looks strong and what to fix first." />;
+        return <SignInPrompt title="Your profile" redirect="/onboarding"
+            purpose="Create a free account to save your profile. Pendu then checks your figures against IRCC's study permit requirements and tailors its answers to you." />;
     }
 
     const field = "w-full min-h-11 px-3 rounded-lg border border-line bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-accent/30";
@@ -116,15 +116,15 @@ export default function OnboardingPage() {
 
     return (
         <div className="max-w-2xl mx-auto py-8 md:py-12 px-4">
-            <Link href={hasSaved ? "/visa-risk" : "/"} className="inline-flex items-center min-h-10 text-sm text-muted hover:text-accent mb-6">
-                <ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {hasSaved ? "Back to your estimate" : "Back to home"}
+            <Link href={hasSaved ? "/readiness" : "/"} className="inline-flex items-center min-h-10 text-sm text-muted hover:text-accent mb-6">
+                <ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {hasSaved ? "Back to your readiness check" : "Back to home"}
             </Link>
 
             <div className="space-y-2 mb-8">
                 <h1 className="font-display text-[30px] md:text-[36px] leading-tight font-semibold tracking-tight">{hasSaved ? "Update your profile" : "Your profile"}</h1>
                 <p className="text-muted">
-                    For a study permit in Canada. Pendu uses these answers to estimate your visa risk with fixed rules,
-                    and to tailor answers in the chat. About two minutes.
+                    For a study permit in Canada. Pendu uses these answers to tailor answers in the chat, and the next page
+                    checks your figures against IRCC&apos;s requirements. About two minutes.
                 </p>
                 {!hasSaved && (
                     <button type="button" onClick={() => setFormData(SAMPLE_FORM)}
@@ -193,7 +193,7 @@ export default function OnboardingPage() {
 
                 <button type="submit" disabled={saving}
                     className="w-full min-h-12 bg-accent text-accent-ink font-semibold rounded-lg hover:bg-accent-strong transition-colors disabled:opacity-50">
-                    {saving ? "Saving your profile…" : hasSaved ? "Save and see my estimate" : "See my risk estimate"}
+                    {saving ? "Saving your profile…" : "Save and check my readiness"}
                 </button>
             </Form>
         </div>

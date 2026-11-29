@@ -36,7 +36,18 @@ class Profile(SQLModel, table=True):
     preferred_fields: Optional[list] = Field(default=None, sa_column=Column(JSON))
     intake_periods: Optional[list] = Field(default=None, sa_column=Column(JSON))
     tuition_fee_range: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
-    
+
+    # Study permit readiness check (migration 017; app/services/readiness.py)
+    family_members: Optional[int] = Field(default=None)            # coming to Canada, the student included
+    first_year_tuition_cad: Optional[float] = Field(default=None)
+    transport_cad: Optional[float] = Field(default=None)
+    funds_available_cad: Optional[float] = Field(default=None)
+    study_province: Optional[str] = Field(default=None, max_length=2)
+    school_type: Optional[str] = Field(default=None, max_length=10)  # public | private
+    has_pal: Optional[bool] = Field(default=None)
+    pal_exemption: Optional[str] = Field(default=None, max_length=80)
+    birth_year: Optional[int] = Field(default=None)
+
     # Notification preferences (JSON)
     notification_preferences: Optional[Dict[str, Any]] = Field(
         default={"push": True, "email": True, "sms": False},
