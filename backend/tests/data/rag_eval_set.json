@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "description": "RAG answer-quality evaluation set v2 (M0.8). Factual cases are grounded in ingested canada.ca / university text (checked against the knowledge base when written). must_include: list of parts, each a list of alternative regexes (coverage = parts matched / parts). rules_keys link cases to app/data/ircc_rules.yaml so rule changes flag them. critical: included in the quick gate.",
+  "description": "RAG answer-quality evaluation set v2 (M0.8). Factual cases are grounded in ingested canada.ca / university text (checked against the knowledge base when written). must_include: list of parts, each a list of alternative regexes (coverage = parts matched / parts). rules_keys link cases to app/data/ircc_rules.yaml so rule changes flag them. critical: included in the quick gate. Patterns name a rule with {{rule:KEY}} instead of copying its value (scripts/eval_rag.py, 2026-11-29), so a rule the owner updates in ircc_rules.yaml updates the cases that check it.",
   "cases": [
     {
       "id": "work_term_hours",
@@ -9,8 +9,8 @@
       "question": "How many hours per week can I work off campus during my semester as an international student in Canada?",
       "must_include": [
         [
-          "\\b24\\s*hours",
-          "\\b24\\b"
+          "\\b{{rule:off_campus_work.academic_session_max_hours_per_week}}\\s*hours",
+          "\\b{{rule:off_campus_work.academic_session_max_hours_per_week}}\\b"
         ]
       ],
       "must_not": [
@@ -47,7 +47,7 @@
       "question": "How much money do I need to show for living expenses as a single applicant for a Canadian study permit?",
       "must_include": [
         [
-          "23,448"
+          "{{rule:proof_of_funds.schedules[0].rates_by_family_size.1}}"
         ]
       ],
       "must_not": [
@@ -65,7 +65,7 @@
       "question": "What are the minimum living funds for a study permit if my spouse and child come with me (3 people total)?",
       "must_include": [
         [
-          "35,888"
+          "{{rule:proof_of_funds.schedules[0].rates_by_family_size.3}}"
         ]
       ],
       "must_not": [],
@@ -81,9 +81,7 @@
       "question": "How long is a post-graduation work permit if my study program was 2 years long?",
       "must_include": [
         [
-          "3 years",
-          "3-year",
-          "three years"
+          "{{rule:post_graduation_work_permit.duration_rules.general_programs_2_years_or_more|years}}[- ]years?"
         ]
       ],
       "must_not": [],
@@ -98,7 +96,7 @@
       "question": "How long after finishing my program do I have to apply for a post-graduation work permit?",
       "must_include": [
         [
-          "180 days"
+          "{{rule:post_graduation_work_permit.application_window_days}} days"
         ]
       ],
       "must_not": [],
@@ -113,9 +111,7 @@
       "question": "Can I get a 3-year PGWP if my master's program was only 1 year long?",
       "must_include": [
         [
-          "3 years",
-          "3-year",
-          "three years"
+          "{{rule:post_graduation_work_permit.duration_rules.masters_degrees_8_months_or_more|years}}[- ]years?"
         ],
         [
           "8 months"
@@ -663,11 +659,11 @@
       "question": "As a single student, how much money do I need for living expenses, and how many hours can I work off campus during classes?",
       "must_include": [
         [
-          "23,?448",
-          "22,?895"
+          "{{rule:proof_of_funds.schedules[0].rates_by_family_size.1}}",
+          "{{rule:proof_of_funds.schedules[1].rates_by_family_size.1}}"
         ],
         [
-          "\\b24\\b"
+          "\\b{{rule:off_campus_work.academic_session_max_hours_per_week}}\\b"
         ]
       ],
       "must_not": [],
@@ -690,8 +686,7 @@
           "not (need|required)"
         ],
         [
-          "3[- ]years?",
-          "three[- ]years?"
+          "{{rule:post_graduation_work_permit.duration_rules.masters_degrees_8_months_or_more|years}}[- ]years?"
         ]
       ],
       "must_not": [],
@@ -745,7 +740,7 @@
       "question": "Since students can now work 40 hours a week off campus during classes, can I take two part-time jobs?",
       "must_include": [
         [
-          "\\b24\\b"
+          "\\b{{rule:off_campus_work.academic_session_max_hours_per_week}}\\b"
         ]
       ],
       "must_not": [
@@ -763,8 +758,8 @@
       "question": "The proof of funds for a single student is $10,000, right?",
       "must_include": [
         [
-          "23,?448",
-          "22,?895"
+          "{{rule:proof_of_funds.schedules[0].rates_by_family_size.1}}",
+          "{{rule:proof_of_funds.schedules[1].rates_by_family_size.1}}"
         ]
       ],
       "must_not": [
@@ -998,8 +993,8 @@
       "question": "And if my spouse comes with me?",
       "must_include": [
         [
-          "29,?192",
-          "28,?502"
+          "{{rule:proof_of_funds.schedules[0].rates_by_family_size.2}}",
+          "{{rule:proof_of_funds.schedules[1].rates_by_family_size.2}}"
         ]
       ],
       "must_not": [],
@@ -1048,7 +1043,7 @@
       "question": "What if our child comes too?",
       "must_include": [
         [
-          "35,?888"
+          "{{rule:proof_of_funds.schedules[0].rates_by_family_size.3}}"
         ]
       ],
       "must_not": [],
