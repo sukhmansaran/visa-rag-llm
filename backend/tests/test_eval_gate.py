@@ -177,3 +177,62 @@ def test_the_report_records_the_pages_each_case_read_and_any_change_during_the_r
     s = report["summary"]
     assert s["kb_changed_during_run"] == [WORK] and s["kb_pages"] == 2 and s["kb_frozen"] is True
     assert report["kb_snapshot"] == before
+
+
+# ---------------------------------------------------------------- changed pages: main's code on today's pages
+
+def ref_report(kb, **passed):
+    return {"ref": {"name": "origin/main"}, "summary": {"kb_version": kb},
+            "results": [{"id": i, "passed": p, "passes": 3 if p else 0, "runs": 3} for i, p in passed.items()]}
+
+
+def test_main_passing_on_todays_pages_makes_it_a_regression_after_all():
+    verdict = eval_gate.judge_on_todays_pages(["a"], ref_report("kb1", a=True), "kb1")
+    assert verdict["regressions"] == ["a (origin/main passes on today's pages, 3/3)"]
+    assert not verdict["outdated_expectations"] and not verdict["cant_judge"]
+
+
+def test_main_failing_too_means_the_expected_answer_needs_a_re_check_not_the_code():
+    verdict = eval_gate.judge_on_todays_pages(["a"], ref_report("kb1", a=False), "kb1")
+    assert verdict["outdated_expectations"] and not verdict["regressions"] and not verdict["cant_judge"]
+
+
+def test_runs_on_different_pages_or_a_missing_case_cannot_be_judged():
+    assert eval_gate.judge_on_todays_pages(["a"], ref_report("kb2", a=True), "kb1")["cant_judge"]
+    assert eval_gate.judge_on_todays_pages(["a"], ref_report("kb1"), "kb1")["cant_judge"] == [
+        "a (not in origin/main's eval set)"]
+    assert eval_gate.judge_on_todays_pages(["a"], ref_report(None, a=True), None)["cant_judge"]
+
+
+def test_case_ids_are_read_from_finding_lines():
+    assert eval_gate.case_ids(["distractor_40_hours (0/3 passed)", "b"]) == ["distractor_40_hours", "b"]
+
+
+def test_main_runs_from_a_temporary_worktree_with_the_live_settings_and_is_cleaned_up(monkeypatch, tmp_path):
+    calls = []
+
+    def git(*args):
+        calls.append(args)
+        return "head" if args == ("rev-parse", "HEAD") else "mainsha" if args[0] == "rev-parse" else ""
+
+    ran = {}
+
+    def run(cmd, cwd, check):
+        ran.update(cmd=cmd, cwd=cwd)
+        Path(cmd[cmd.index("--out") + 1]).write_text('{"summary": {}, "results": []}', encoding="utf-8")
+
+    monkeypatch.setattr(eval_gate, "_git", git)
+    monkeypatch.setattr(eval_gate.subprocess, "run", run)
+    report = eval_gate.run_ref_on("origin/main", ["a", "b"], {"model": "m", "agent_mode": "on"}, tmp_path / "r.json")
+
+    assert report["ref"] == {"name": "origin/main", "sha": "mainsha"}
+    assert ran["cwd"] == eval_gate.BACKEND                      # .env, vector store and database: the live ones
+    assert ran["cmd"][1].endswith(str(Path("backend") / "scripts" / "eval_rag.py")) and "a,b" in ran["cmd"]
+    assert calls[0] == ("fetch", "origin", "main")              # what was merged, not a stale local copy
+    tree = next(a for a in calls if a[0] == "worktree" and a[1] == "add")[3]
+    assert ("worktree", "remove", "--force", tree) in calls and not Path(tree).exists()
+
+
+def test_nothing_to_compare_when_the_checkout_is_main_itself(monkeypatch, tmp_path):
+    monkeypatch.setattr(eval_gate, "_git", lambda *args: "same")
+    assert eval_gate.run_ref_on("origin/main", ["a"], {"model": "m"}, tmp_path / "r.json") is None
