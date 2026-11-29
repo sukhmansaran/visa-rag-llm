@@ -4,8 +4,8 @@
 # Every rule fact MUST maintain effective_from, last_verified, and an official source_url.
 # ==============================================================================
 
-version: "2026.4"
-last_updated: "2026-10-21"
+version: "2026.5"
+last_updated: "2026-11-29"
 
 proof_of_funds:
   rule_id: "IRCC-POF-SCHEDULES"
@@ -233,3 +233,20 @@ biometrics:
   fee_family_max_cad: 170
   fee_performing_artist_group_max_cad: 255
   fee_transit_visa_cad: 0
+
+letter_of_acceptance:
+  rule_id: IRCC-LOA
+  title: Letter of acceptance from a designated learning institution (DLI)
+  # The pages state the requirement but no date it took effect: none is recorded rather than one invented
+  effective_from: null
+  last_verified: '2026-11-29'
+  verified_by: Checked against the live get-documents.html and designated-learning-institutions-list.html by an AI
+    assistant on 2026-11-29 at the owner's request ('Always required'; 'You need a letter of acceptance (LOA) from a
+    DLI to apply for a study permit'; the family-member sentence quoted below); owner review pending
+  source_url: https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html
+  dli_list_url: https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html
+  required: true
+  must_be_from_dli: true
+  # "If you're the family member of someone who has a study permit or work permit application that's been approved
+  # in writing before you come to Canada, you don't need a letter of acceptance."
+  exempt_family_member_of_approved_permit_holder: true
