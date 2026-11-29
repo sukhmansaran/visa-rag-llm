@@ -165,6 +165,25 @@ def test_sop_draft_is_written_edited_and_saved(page: Page):
     expect(page.get_by_text("Unsaved edits")).to_have_count(0)
 
 
+def test_a_second_sop_draft_is_kept_beside_the_first(page: Page):
+    page.goto("/sop")
+    page.get_by_role("button", name="New draft").click()
+    page.get_by_label("University or school").fill("McGill University")
+    page.get_by_label("Program", exact=True).fill("MSc Computer Science")
+    page.get_by_label("Work experience").fill("Two years as a backend developer at a payments company")
+    page.get_by_role("button", name="Write a draft").click()
+
+    editor = page.get_by_label("Your Statement of Purpose draft")
+    expect(editor, "the new draft names its school").to_have_value(re.compile("McGill University"), timeout=60_000)
+    drafts = page.get_by_role("navigation", name="Your drafts").locator("[data-testid=sop-draft-item]")
+    expect(drafts, "both drafts are listed").to_have_count(2)
+    expect(drafts.first, "newest first, named by level, program and school").to_contain_text("MSc Computer Science")
+
+    drafts.filter(has_text="University of Toronto").get_by_role("button").first.click()
+    expect(editor, "the first draft opens with its saved edit").to_have_value(re.compile("I added this line myself"))
+    expect(page, "the open draft is kept in the address").to_have_url(re.compile(r"[?&]draft=\d+"))
+
+
 def test_a_user_who_is_not_an_administrator_is_turned_away_from_admin(page: Page):
     page.goto("/admin")
     expect(page.get_by_text("This page is for administrators only.")).to_be_visible()

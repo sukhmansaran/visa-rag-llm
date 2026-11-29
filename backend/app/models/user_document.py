@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
-from sqlmodel import SQLModel, Field, Relationship
+from typing import Any, Dict, Optional, TYPE_CHECKING
+from sqlmodel import SQLModel, Field, Relationship, JSON, Column
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -19,6 +19,10 @@ class UserDocument(SQLModel, table=True):
     
     # Document content (text)
     content: str = Field()
+
+    # SOP drafts (migration 016): a name for the list of drafts, and what the user entered to write it
+    title: Optional[str] = Field(default=None, max_length=300)
+    details: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
     
     # Version tracking
     version: int = Field(default=1)

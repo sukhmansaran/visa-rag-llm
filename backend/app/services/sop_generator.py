@@ -1,264 +1,221 @@
 """
-SOP generation service using LLM and user profile.
+Statement of purpose drafts (M6.4, rewritten 2026-11-29).
+
+The student fills in what the statement should say (level, field, experience, research, achievements, goals, why
+this program, why Canada, ties to home); the model writes plain paragraphs from those details **only**. Where the
+statement needs a fact that wasn't given, it writes a [bracketed placeholder] for the student to fill in, never an
+invented project, employer, award or number: the draft goes to a school and, with a study permit application, to
+an immigration officer.
+
+Before: the prompt asked for "specific examples and achievements" while giving the model none (so it invented them),
+asked for named sections (so it wrote "**Introduction**" headings in Markdown, shown raw in the editor), and added
+IRCC passages from retrieval as "program information" (immigration pages say nothing about a program).
+
+  stream_sop()    the draft as it is written: ("chunk", text) events, ("restart", reason) when a stub is retried,
+                  then ("done", cleaned draft). The SOP page shows the words as they come.
+  generate_sop()  the same, collected (the non-streaming endpoint and the mobile API).
+  clean_sop()     no title, headings, bold or bullets in the stored draft; [placeholders] stay.
 """
 
 import logging
-from typing import Optional, Dict, Any, Tuple
+import re
+from contextlib import aclosing
+from typing import Any, AsyncIterator, Dict, Optional, Tuple
+
 from app.models.profile import Profile
 from app.services.llm import llm_service  # Ollama-backed LLM service
-from app.services.retrieval import retrieval_service
 from app.services.prompt_registry import get_prompt
 
 logger = logging.getLogger(__name__)
-
-
-# SOP Templates by country/region — Canada-only focus (other countries commented out)
-SOP_TEMPLATES = {
-    # "US": {
-    #     "max_words": 1000,
-    #     "key_sections": [
-    #         "Academic Background and Motivation",
-    #         "Research/Professional Experience",
-    #         "Why This Program and University",
-    #         "Career Goals",
-    #         "Conclusion"
-    #     ],
-    #     "tips": [
-    #         "Focus on specific research interests and faculty",
-    #         "Highlight unique experiences and perspectives",
-    #         "Show clear connection between past and future goals",
-    #         "Be specific about why this particular program"
-    #     ]
-    # },
-    # "UK": {
-    #     "max_words": 500,
-    #     "key_sections": [
-    #         "Academic Background",
-    #         "Why This Course",
-    #         "Career Aspirations",
-    #         "Why This University"
-    #     ],
-    #     "tips": [
-    #         "Be concise and direct",
-    #         "Focus on academic achievements",
-    #         "Explain course choice clearly",
-    #         "Mention specific modules or faculty"
-    #     ]
-    # },
-    "Canada": {
-        "max_words": 1000,
-        "key_sections": [
-            "Introduction",
-            "Academic Background",
-            "Professional Experience",
-            "Why Canada and This Program",
-            "Future Plans"
-        ],
-        "tips": [
-            "Explain why Canada specifically",
-            "Show ties to home country",
-            "Highlight relevant experience",
-            "Demonstrate clear career path"
-        ]
-    },
-    # "Australia": {
-    #     "max_words": 600,
-    #     "key_sections": [
-    #         "Background and Motivation",
-    #         "Academic Qualifications",
-    #         "Why This Program",
-    #         "Career Goals"
-    #     ],
-    #     "tips": [
-    #         "Be straightforward and honest",
-    #         "Focus on practical outcomes",
-    #         "Explain program relevance",
-    #         "Show commitment to studies"
-    #     ]
-    # },
-    "default": {
-        "max_words": 800,
-        "key_sections": [
-            "Introduction",
-            "Academic Background",
-            "Professional Experience",
-            "Why This Program",
-            "Career Goals",
-            "Conclusion"
-        ],
-        "tips": [
-            "Be authentic and personal",
-            "Show passion for the field",
-            "Connect past experiences to future goals",
-            "Demonstrate fit with the program"
-        ]
-    }
-}
-
 
 SOP_MAX_TOKENS = 1400     # ~900 words: a full statement of purpose; ~4-5 minutes at worst on this CPU
 SOP_MIN_WORDS = 300       # anything shorter is a stub, not an SOP
 SOP_TEMPERATURE = 0.5     # some variety in wording, without the stubs seen at 0.7
 SOP_MAX_ATTEMPTS = 2
 
+NOT_GIVEN = "(not given)"
+
+# What a statement for each level of program emphasises, and its length. Keys: the profile's education_level
+# values ("Bachelors", "Masters", "PhD", "Diploma"), lowercased.
+LEVELS: Dict[str, Dict[str, Any]] = {
+    "diploma": {
+        "label": "College diploma or certificate", "max_words": 600,
+        "focus": "the practical skills the student wants, the job they are preparing for, and why this program "
+                 "is the right next step after their education and work so far",
+    },
+    "bachelors": {
+        "label": "Bachelor's degree", "max_words": 700,
+        "focus": "the student's school record, the subjects and activities that led them to this field, and what "
+                 "they want to learn",
+    },
+    "masters": {
+        "label": "Master's degree", "max_words": 800,
+        "focus": "the student's degree and work experience, the specific knowledge and skills this program adds, "
+                 "and the career goal it leads to",
+    },
+    "phd": {
+        "label": "Doctorate (PhD)", "max_words": 900,
+        "focus": "the student's research experience and publications, the questions they want to research and how, "
+                 "and why this program and its research areas fit",
+    },
+}
+DEFAULT_LEVEL = "masters"
+
+# The student's own details, as the request and the stored draft name them (all optional free text)
+DETAIL_FIELDS = ("field", "background", "experience", "research", "achievements", "goals", "why_program",
+                 "why_canada", "home_ties", "additional_info")
+
 
 class SOPGenerationError(Exception):
     """The model did not produce a usable SOP draft."""
 
 
-async def generate_sop(
-    profile: Profile,
-    university: str,
-    program: str,
-    additional_info: Optional[str] = None,
-) -> str:
-    """
-    Generate SOP draft using user profile and target program.
-    
-    Args:
-        profile: User profile with education background
-        university: Target university name
-        program: Target program name
-        additional_info: Optional additional information
-        
-    Returns:
-        Generated SOP content
-    """
-    
-    # Detect country from university name or use default
-    country = _detect_country(university)
-    template = SOP_TEMPLATES.get(country, SOP_TEMPLATES["default"])
-    
-    # Retrieve relevant context about the university and program
-    context = await _retrieve_program_context(university, program)
-    
-    # Build comprehensive profile context
-    profile_context = _build_profile_context(profile, university, program, additional_info)
-    
-    # Create SOP generation prompt
-    system_prompt, user_prompt = _render_prompts(profile_context, context, template, university, program)
-    
-    # Streamed (no total-time limit), bounded, and checked: one run in the 2026-10-15 review returned a 26-word
-    # stub and full SOPs took 171-178 s of the old 180 s non-streaming limit.
+def level_key(level: Optional[str]) -> str:
+    key = (level or "").strip().lower().replace("'", "").replace("’", "")
+    aliases = {"bachelor": "bachelors", "master": "masters", "doctorate": "phd", "certificate": "diploma",
+               "postgraduate certificate": "diploma", "pg diploma": "diploma"}
+    key = aliases.get(key, key)
+    return key if key in LEVELS else DEFAULT_LEVEL
+
+
+def draft_title(level: Optional[str], program: str, university: str) -> str:
+    """The name of a draft in the list: "Master's degree · Computer Science · University of Toronto"."""
+    return " · ".join(p for p in (LEVELS[level_key(level)]["label"], program.strip(), university.strip()) if p)[:300]
+
+
+def _text(value: Any) -> str:
+    value = " ".join(str(value).split()) if value not in (None, "") else ""
+    return value or NOT_GIVEN
+
+
+def _format_test_scores(test_scores: Optional[dict]) -> str:
+    if not test_scores:
+        return NOT_GIVEN
+    formatted = []
+    for test_name, scores in test_scores.items():
+        if isinstance(scores, dict):
+            formatted.append(f"{test_name.upper()}: " + ", ".join(f"{k.title()}: {v}" for k, v in scores.items()))
+        else:
+            formatted.append(f"{test_name.upper()}: {scores}")
+    return " | ".join(formatted) if formatted else NOT_GIVEN
+
+
+def _background(given: Optional[str]) -> str:
+    """The student's own words only. Not the profile's education_level: onboarding stores the level of the program
+    they're *applying to* there, and a draft read it as their finished degree ("I completed my master's degree")."""
+    return _text(given)
+
+
+def _experience(profile: Profile, given: Optional[str]) -> str:
+    if given and given.strip():
+        return _text(given)
+    years = profile.work_experience
+    return f"{years} years (no details given)" if years else NOT_GIVEN
+
+
+def render_prompts(profile: Profile, university: str, program: str, level: Optional[str],
+                   details: Dict[str, Optional[str]]) -> Tuple[str, str]:
+    """(system, user) prompts. Prompt text: app/prompts/sop_draft.yaml (M0.12)."""
+    spec = LEVELS[level_key(level or profile.education_level)]
+    return get_prompt("sop_draft").render(
+        level=spec["label"],
+        max_words=str(spec["max_words"]),
+        level_focus=spec["focus"],
+        university=_text(university),
+        program=_text(program),
+        field=_text(details.get("field") or profile.field_of_study),
+        background=_background(details.get("background")),
+        gpa=_text(profile.gpa),
+        test_scores=_format_test_scores(profile.test_scores),
+        experience=_experience(profile, details.get("experience")),
+        research=_text(details.get("research")),
+        achievements=_text(details.get("achievements")),
+        goals=_text(details.get("goals")),
+        why_program=_text(details.get("why_program")),
+        why_canada=_text(details.get("why_canada")),
+        home_ties=_text(details.get("home_ties")),
+        additional_info=_text(details.get("additional_info")),
+    )
+
+
+_TITLE = re.compile(r"^\s*(statement of purpose|sop|personal statement)\s*:?\s*$", re.I)
+_SMALL_WORDS = {"and", "of", "the", "for", "to", "in", "a", "an", "my", "at", "on", "with", "&"}
+
+
+def _is_heading(line: str) -> bool:
+    """"## Goals", "**Introduction**", "__Why Canada__", or a short Title Case line ending in ":" ("Career Goals:").
+    A sentence ending in ":" ("I have three goals:") is not one: its words aren't capitalized."""
+    if re.match(r"^#{1,6}\s+\S", line):
+        return True
+    if re.fullmatch(r"(\*\*|__)[^*_]{1,80}\1:?", line):
+        return True
+    if line.endswith(":"):
+        words = line[:-1].split()
+        return 0 < len(words) <= 6 and all(w[0].isupper() or w.lower() in _SMALL_WORDS for w in words)
+    return False
+
+
+def clean_sop(text: str) -> str:
+    """Plain paragraphs: no title line, no heading lines ("## Goals", "**Introduction**", "Career Goals:"), no
+    bold or italic markers, no bullet markers. [Placeholders] and the words themselves are kept."""
+    paragraphs, current = [], []
+    for raw in (text or "").replace("\r\n", "\n").split("\n"):
+        line = raw.strip()
+        if not line:
+            if current:
+                paragraphs.append(" ".join(current))
+                current = []
+            continue
+        unwrapped = line.strip("*_# ").rstrip(":")
+        if _TITLE.match(unwrapped) or _is_heading(line):
+            if current:
+                paragraphs.append(" ".join(current))
+                current = []
+            continue
+        line = re.sub(r"^([-*•]|\d+[.)])\s+", "", line)             # bullet markers
+        line = re.sub(r"(\*\*|__)(.+?)\1", r"\2", line)              # bold
+        line = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", line)  # italic
+        current.append(line)
+    if current:
+        paragraphs.append(" ".join(current))
+    return "\n\n".join(p for p in paragraphs if p.strip())
+
+
+async def stream_sop(profile: Profile, university: str, program: str, level: Optional[str] = None,
+                     details: Optional[Dict[str, Optional[str]]] = None) -> AsyncIterator[Tuple[str, str]]:
+    """The draft as the model writes it: ("chunk", text)...; ("restart", reason) before a retry of a stub; finally
+    ("done", cleaned draft). Raises SOPGenerationError when every attempt is a stub."""
+    system_prompt, user_prompt = render_prompts(profile, university, program, level, details or {})
+    words = 0
+    # Streamed (no total-time limit), bounded, and checked: one run in the 2026-10-15 review returned a 26-word stub
     for attempt in range(1, SOP_MAX_ATTEMPTS + 1):
-        sop_content = await llm_service.generate_long_text(
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            context="",  # Context already in user_prompt
-            temperature=SOP_TEMPERATURE,
-            max_tokens=SOP_MAX_TOKENS,
-            role="sop",
-        )
-        words = len(sop_content.split())
+        if attempt > 1:
+            yield "restart", "too_short"
+        parts = []
+        # aclosing: a reader that leaves mid-draft ends the model stream (and frees its slot) right away
+        async with aclosing(llm_service.generate_answer_stream(
+            system_prompt=system_prompt, user_prompt=user_prompt, context="",
+            temperature=SOP_TEMPERATURE, max_tokens=SOP_MAX_TOKENS, role="sop",
+        )) as stream:
+            async for chunk in stream:
+                parts.append(chunk)
+                yield "chunk", chunk
+        draft = clean_sop("".join(parts))
+        words = len(draft.split())
         if words >= SOP_MIN_WORDS:
-            return sop_content
+            yield "done", draft
+            return
         logger.warning(f"[SOP] attempt {attempt} produced only {words} words (minimum {SOP_MIN_WORDS})")
     raise SOPGenerationError(f"The SOP draft was too short ({words} words) after {SOP_MAX_ATTEMPTS} attempts.")
 
 
-def _detect_country(university: str) -> str:
-    """Detect country from university name."""
-    university_lower = university.lower()
-    
-    # Canada indicators
-    if any(word in university_lower for word in ['toronto', 'mcgill', 'ubc', 'waterloo', 'alberta', 'montreal', 'queens', 'dalhousie', 'ottawa']):
-        return "Canada"
-    
-    # Other countries commented out — Canada-only focus
-    # # US indicators
-    # if any(word in university_lower for word in ['mit', 'stanford', 'harvard', 'berkeley', 'ucla', 'nyu', 'columbia']):
-    #     return "US"
-    #
-    # # UK indicators
-    # if any(word in university_lower for word in ['oxford', 'cambridge', 'imperial', 'ucl', 'lse', 'edinburgh', 'manchester']):
-    #     return "UK"
-    #
-    # # Australia indicators
-    # if any(word in university_lower for word in ['melbourne', 'sydney', 'queensland', 'monash', 'unsw', 'anu']):
-    #     return "Australia"
-    
-    return "default"
-
-
-async def _retrieve_program_context(university: str, program: str) -> str:
-    """Retrieve relevant information about the university and program from vector store."""
-    try:
-        query = f"{university} {program} admission requirements curriculum faculty research"
-        chunks = await retrieval_service.retrieve(query=query, top_k=5)
-        
-        if chunks:
-            context_parts = []
-            for chunk in chunks[:3]:  # Use top 3 chunks
-                text = chunk.get('text', '')
-                url = chunk.get('metadata', {}).get('url', '')
-                context_parts.append(f"- {text[:300]}... (Source: {url})")
-            
-            return "\n".join(context_parts)
-        return ""
-    except Exception as e:
-        # If retrieval fails, continue without context (common if OpenAI key not configured)
-        logger.info(f"[SOP] Note: Could not retrieve program context (vector search disabled): {str(e)[:100]}")
-        return ""
-
-
-def _build_profile_context(
-    profile: Profile,
-    university: str,
-    program: str,
-    additional_info: Optional[str]
-) -> Dict[str, Any]:
-    """Build structured profile context."""
-    return {
-        "name": f"{profile.first_name or ''} {profile.last_name or ''}".strip() or "Applicant",
-        "education_level": profile.education_level or "Not specified",
-        "field_of_study": profile.field_of_study or "Not specified",
-        "gpa": profile.gpa or "Not specified",
-        "test_scores": _format_test_scores(profile.test_scores),
-        "work_experience": f"{profile.work_experience or 0} years",
-        "university": university,
-        "program": program,
-        "additional_info": additional_info or "None provided"
-    }
-
-
-def _render_prompts(
-    profile_context: Dict[str, Any],
-    program_context: str,
-    template: Dict[str, Any],
-    university: str,
-    program: str,
-) -> Tuple[str, str]:
-    """(system, user) prompts for an SOP draft. Prompt text: app/prompts/sop_draft.yaml (M0.12)."""
-    program_context_block = (f"\n**Program Information (from research):**\n{program_context}\n"
-                             if program_context else "")
-    return get_prompt("sop_draft").render(
-        max_words=template["max_words"],
-        sections="\n".join(f"- {section}" for section in template["key_sections"]),
-        tips="\n".join(f"- {tip}" for tip in template["tips"]),
-        name=profile_context["name"],
-        education_level=profile_context["education_level"],
-        field_of_study=profile_context["field_of_study"],
-        gpa=profile_context["gpa"],
-        test_scores=profile_context["test_scores"],
-        work_experience=profile_context["work_experience"],
-        university=university,
-        program=program,
-        additional_info=profile_context["additional_info"],
-        program_context_block=program_context_block,
-    )
-
-
-def _format_test_scores(test_scores: dict) -> str:
-    """Format test scores for display."""
-    if not test_scores:
-        return "Not specified"
-    
-    formatted = []
-    for test_name, scores in test_scores.items():
-        if isinstance(scores, dict):
-            score_str = ", ".join([f"{k.title()}: {v}" for k, v in scores.items()])
-            formatted.append(f"{test_name.upper()}: {score_str}")
-        else:
-            formatted.append(f"{test_name.upper()}: {scores}")
-    
-    return " | ".join(formatted) if formatted else "Not specified"
+async def generate_sop(profile: Profile, university: str, program: str, additional_info: Optional[str] = None,
+                       level: Optional[str] = None, details: Optional[Dict[str, Optional[str]]] = None) -> str:
+    """The finished, cleaned draft (stream_sop collected)."""
+    merged = dict(details or {})
+    if additional_info and not merged.get("additional_info"):
+        merged["additional_info"] = additional_info
+    async for kind, value in stream_sop(profile, university, program, level, merged):
+        if kind == "done":
+            return value
+    raise SOPGenerationError("The SOP draft was not completed.")

@@ -108,7 +108,7 @@ CREDENTIAL_ENDPOINTS = ("/auth/login", "/auth/signup", "/auth/refresh")
 # counted. /chat/jobs, /documents/sop/generate and /tour-packages/create were missing (2026-10-15 review).
 MODEL_CALL_ENDPOINTS = (
     "/chat/answer", "/chat/answer/stream", "/chat/jobs", "/admin/diagnostic-jobs",
-    "/documents/sop/generate", "/tour-packages/create", "/travel/itinerary/generate",
+    "/documents/sop/generate", "/documents/sop/generate/stream", "/tour-packages/create", "/travel/itinerary/generate",
 )
 
 
