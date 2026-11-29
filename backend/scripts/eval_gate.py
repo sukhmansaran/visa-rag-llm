@@ -62,13 +62,8 @@ RULES_FILE = BACKEND / "app" / "data" / "ircc_rules.yaml"
 
 def rule_values(keys: List[str]) -> Dict[str, Any]:
     rules = yaml.safe_load(RULES_FILE.read_text(encoding="utf-8"))
-    values = {}
-    for key in keys:
-        node: Any = rules
-        for part in key.split("."):
-            node = node.get(part) if isinstance(node, dict) else None
-        values[key] = json.loads(json.dumps(node, default=str))
-    return values
+    # same paths as the cases' {{rule:...}} references, list indexes included
+    return {key: json.loads(json.dumps(eval_rag.resolve_rule(rules, key), default=str)) for key in keys}
 
 
 def _ungrounded_majority(result: dict) -> bool:

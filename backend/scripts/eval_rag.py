@@ -333,8 +333,91 @@ def _mode_name(baseline: bool, stream: bool) -> str:
             + ("_agent" if settings.AGENT_MODE == "on" else ""))
 
 
+# ---------------------------------------------------------------- expected values from ircc_rules.yaml
+
+# A pattern may name a rule instead of copying its value: "\\b{{rule:off_campus_work.academic_session_max_hours_per_week}}\\b".
+# The value comes from ircc_rules.yaml when the cases load, so a rule the owner updates updates the cases that check
+# it (a copied "24" would have kept testing the old figure). Old figures that are wrong on purpose (a distractor's
+# "20 hours", a 2024 rate in must_not) stay literal: they must not follow the rule.
+#   {{rule:KEY}}         the value; an amount matches with or without its thousands separator ("23,?448")
+#   {{rule:KEY|years}}   a number of months as years, also in words ("(?:3|three)" for 36)
+# KEY is a dotted path with list indexes, as policy_watch names rules: proof_of_funds.schedules[0].rates_by_family_size.1
+# It must resolve to a number and be covered by the case's rules_keys, so the gate still sees the rule change.
+RULE_REF = re.compile(r"\{\{rule:([\w.\[\]]+)(?:\|(\w+))?\}\}")
+_NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def resolve_rule(rules: Any, key: str) -> Any:
+    """The value at a dotted rules path with list indexes ("a.b[0].c.1"), or None."""
+    node = rules
+    for part in re.findall(r"[^.\[\]]+|\[\d+\]", key):
+        if part.startswith("["):
+            index = int(part[1:-1])
+            node = node[index] if isinstance(node, list) and index < len(node) else None
+        elif isinstance(node, dict):
+            node = node.get(part, node.get(int(part)) if part.isdigit() else None)
+        else:
+            node = None
+        if node is None:
+            return None
+    return node
+
+
+def _value_pattern(value: Any, unit: Optional[str]) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"not a number: {value!r}")
+    if unit == "years":
+        if value % 12:
+            raise ValueError(f"{value} months is not a whole number of years")
+        value = int(value // 12)
+    elif unit:
+        raise ValueError(f"unknown filter |{unit}")
+    number = int(value) if float(value).is_integer() else value
+    forms = [f"{number:,}".replace(",", ",?") if isinstance(number, int) and number >= 1000 else re.escape(str(number))]
+    if unit == "years" and isinstance(number, int) and number < len(_NUMBER_WORDS):
+        forms.append(_NUMBER_WORDS[number])
+    return "(?:" + "|".join(forms) + ")"
+
+
+def expand_rule_refs(case: dict, rules: Dict[str, Any]) -> dict:
+    """The case with each {{rule:...}} replaced by the rule's current value (the written patterns are kept under
+    must_include_template / must_not_template). Raises ValueError for a key that doesn't resolve to a number or
+    isn't covered by the case's rules_keys."""
+    covered = case.get("rules_keys") or []
+
+    def fill(pattern: str) -> str:
+        def one(match):
+            key, unit = match.group(1), match.group(2)
+            if not any(key == k or key.startswith(k + ".") or key.startswith(k + "[") for k in covered):
+                raise ValueError(f"{case['id']}: {key} is not covered by its rules_keys {covered}")
+            value = resolve_rule(rules, key)
+            if value is None:
+                raise ValueError(f"{case['id']}: no rule {key} in ircc_rules.yaml")
+            try:
+                return _value_pattern(value, unit)
+            except ValueError as e:
+                raise ValueError(f"{case['id']}: {key}: {e}") from None
+        return RULE_REF.sub(one, pattern)
+
+    if not any(RULE_REF.search(p) for group in case.get("must_include", []) for p in group) and \
+            not any(RULE_REF.search(p) for p in case.get("must_not", [])):
+        return case
+    expanded = dict(case)
+    expanded["must_include_template"], expanded["must_not_template"] = case.get("must_include", []), case.get("must_not", [])
+    expanded["must_include"] = [[fill(p) for p in group] for group in case.get("must_include", [])]
+    expanded["must_not"] = [fill(p) for p in case.get("must_not", [])]
+    return expanded
+
+
+def load_cases() -> list:
+    from app.services.rule_engine import load_ircc_rules
+
+    rules = load_ircc_rules()
+    return [expand_rule_refs(case, rules) for case in json.loads(EVAL_SET.read_text(encoding="utf-8"))["cases"]]
+
+
 def select_cases(args) -> list:
-    cases = json.loads(EVAL_SET.read_text(encoding="utf-8"))["cases"]
+    cases = load_cases()
     if args.only:
         wanted = set(args.only.split(","))
         cases = [c for c in cases if c["id"] in wanted]
