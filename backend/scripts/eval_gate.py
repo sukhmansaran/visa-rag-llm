@@ -11,6 +11,14 @@ Compares a fresh evaluation with the stored baseline (tests/data/rag_eval_baseli
     run's snapshot). It is not called a regression, since the page may now say something else, but the gate can't
     pass it either: compare main and the change on today's pages, or re-check the case by hand;
   - a run during which pages changed (kb_changed_during_run): its cases ran on mixed text.
+
+Changed pages, compared on today's pages: when a failing case's pages changed since the baseline, the gate runs
+the same cases with origin/main's code (--compare-ref, a temporary git worktree) on the same pages, 3 runs each:
+  - main passes, this code fails      -> a REGRESSION after all (the code, not the page);
+  - main fails too                    -> not the code: the page now says something else, and the case's expected
+                                         answer may be out of date. Reported for the owner to re-check; it does
+                                         not fail the gate;
+  - the pages differ between the runs, or the checkout is main itself -> still CAN'T JUDGE (fails).
 Improvements and new cases are reported but never fail the gate.
 
 Model builds (M0.11): the quick gate fails at once if a configured model's build differs from its pin in
@@ -31,7 +39,10 @@ Usage (from backend/):
 import argparse
 import asyncio
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -44,6 +55,7 @@ import yaml  # noqa: E402
 
 import eval_rag  # noqa: E402
 
+REPO = BACKEND.parent
 BASELINE = BACKEND / "tests" / "data" / "rag_eval_baseline.json"
 RULES_FILE = BACKEND / "app" / "data" / "ircc_rules.yaml"
 
@@ -143,6 +155,68 @@ def changed_pages(base: dict, result: dict, snapshot: Optional[Dict[str, str]]) 
                   if (url in now or snapshot is not None) and now.get(url, "missing") != version)
 
 
+def case_ids(items: List[str]) -> List[str]:
+    """The ids in finding lines such as "distractor_40_hours (0/3 passed)"."""
+    return [item.split(" ", 1)[0] for item in items]
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(REPO), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def run_ref_on(ref: str, ids: List[str], baseline: dict, out: Path) -> Optional[dict]:
+    """These cases with `ref`'s code on today's pages (3 runs each), or None when this checkout is `ref` itself.
+    The code comes from a temporary git worktree; it runs with this checkout's venv and from this backend/ folder,
+    so the settings (.env), the vector store and the database are the live ones, and nothing is copied."""
+    if "/" in ref:  # a remote branch: compare with what was merged, not a stale local copy of it
+        remote, branch = ref.split("/", 1)
+        try:
+            _git("fetch", remote, branch)
+        except subprocess.CalledProcessError as e:
+            print(f"  note: could not fetch {ref} ({(e.stderr or '').strip()[:120]}); using the local copy", flush=True)
+    ref_sha, head = _git("rev-parse", ref), _git("rev-parse", "HEAD")
+    if ref_sha == head:
+        return None
+    tmp = Path(tempfile.mkdtemp(prefix="pendu_gate_"))
+    tree = tmp / "ref"
+    _git("worktree", "add", "--detach", str(tree), ref_sha)
+    try:
+        subprocess.run([sys.executable, str(tree / "backend" / "scripts" / "eval_rag.py"),
+                        "--models", baseline["model"], "--agent-mode", baseline.get("agent_mode", "shadow"),
+                        "--only", ",".join(ids), "--runs", "3", "--out", str(out)], cwd=BACKEND, check=True)
+        report = json.loads(out.read_text(encoding="utf-8"))
+        report["ref"] = {"name": ref, "sha": ref_sha}
+        out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        return report
+    finally:
+        try:
+            _git("worktree", "remove", "--force", str(tree))
+        except subprocess.CalledProcessError:
+            _git("worktree", "prune")
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def judge_on_todays_pages(ids: List[str], ref_report: dict, kb_version: Optional[str]) -> Dict[str, List[str]]:
+    """Failing cases whose pages changed, judged against the reference code run on the same pages."""
+    out: Dict[str, List[str]] = {"regressions": [], "outdated_expectations": [], "cant_judge": []}
+    ref = ref_report.get("ref", {}).get("name", "main")
+    if not kb_version or ref_report["summary"].get("kb_version") != kb_version:
+        out["cant_judge"] = [f"{i} (the pages differ between this run and {ref}'s)" for i in ids]
+        return out
+    by_id = {r["id"]: r for r in ref_report["results"]}
+    for case_id in ids:
+        r = by_id.get(case_id)
+        if r is None:
+            out["cant_judge"].append(f"{case_id} (not in {ref}'s eval set)")
+        elif r["passed"]:
+            out["regressions"].append(f"{case_id} ({ref} passes on today's pages, {r['passes']}/{r['runs']})")
+        else:
+            out["outdated_expectations"].append(
+                f"{case_id} ({ref} fails too on today's pages, {r['passes']}/{r['runs']}): re-check the expected "
+                "answer against the page")
+    return out
+
+
 def compare(baseline: dict, results: List[dict], snapshot: Optional[Dict[str, str]] = None) -> Dict[str, List[str]]:
     out: Dict[str, List[str]] = {"regressions": [], "changed_page_failures": [], "new_ungrounded": [],
                                  "rule_changes": [], "page_changes": [], "improvements": [], "new_cases": [],
@@ -239,6 +313,19 @@ async def run_gate(args) -> int:
     findings = compare(baseline, results, report.get("kb_snapshot"))
     versions = await _versions(baseline["model"])
     moved = report["summary"].get("kb_changed_during_run") or []
+    findings["outdated_expectations"] = []
+    if findings["changed_page_failures"] and not moved and args.compare_ref:
+        ids = case_ids(findings["changed_page_failures"])
+        print(f"\n{len(ids)} failing case(s) read pages that changed since the baseline: running {args.compare_ref} "
+              f"on them, on today's pages ({', '.join(ids)})", flush=True)
+        ref_report = run_ref_on(args.compare_ref, ids, baseline, BACKEND / "logs" / "eval_gate_ref.json")
+        if ref_report is None:
+            print(f"  this checkout is {args.compare_ref} itself: nothing to compare with", flush=True)
+        else:
+            verdict = judge_on_todays_pages(ids, ref_report, report["summary"].get("kb_version"))
+            findings["regressions"] += verdict["regressions"]
+            findings["outdated_expectations"] = verdict["outdated_expectations"]
+            findings["changed_page_failures"] = verdict["cant_judge"]
     failed = bool(findings["regressions"] or findings["changed_page_failures"] or findings["new_ungrounded"]
                   or findings["rule_changes"] or moved)
 
@@ -250,6 +337,7 @@ async def run_gate(args) -> int:
     for key, label in (("regressions", "REGRESSION"),
                        ("changed_page_failures", "CAN'T JUDGE - fails, but its pages changed since the baseline; "
                                                  "compare with main on today's pages or re-check by hand"),
+                       ("outdated_expectations", "PAGE CHANGED, EXPECTED ANSWER TO RE-CHECK (not the code)"),
                        ("new_ungrounded", "NEW INVENTED NUMBERS"),
                        ("rule_changes", "RULE CHANGED - re-check, then refresh the baseline"),
                        ("page_changes", "page changed since the baseline"),
@@ -278,6 +366,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true", help="all cases, 3 runs each (slow)")
     ap.add_argument("--system-prompt-file", default="")
+    ap.add_argument("--compare-ref", default="origin/main",
+                    help="code to run on today's pages when a failing case's pages changed ('' to skip)")
     ap.add_argument("--update-baseline", default="", help="write the baseline from this full-run report")
     ap.add_argument("--accept", default="", help="mark the (fixed) cases in this 3+ run report as passing in the baseline")
     return asyncio.run(run_gate(ap.parse_args()))
