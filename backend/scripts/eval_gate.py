@@ -6,7 +6,11 @@ Compares a fresh evaluation with the stored baseline (tests/data/rag_eval_baseli
   - newly invented numbers: a case whose answers now contain numbers missing from its sources, where the
     baseline had none;
   - a changed rule: a value in ircc_rules.yaml that a case depends on (its rules_keys) differs from the
-    baseline. Re-check those cases by hand, then refresh the baseline.
+    baseline. Re-check those cases by hand, then refresh the baseline;
+  - a failing case whose pages changed since the baseline (kb_version: the case's page_versions differ from the
+    run's snapshot). It is not called a regression, since the page may now say something else, but the gate can't
+    pass it either: compare main and the change on today's pages, or re-check the case by hand;
+  - a run during which pages changed (kb_changed_during_run): its cases ran on mixed text.
 Improvements and new cases are reported but never fail the gate.
 
 Model builds (M0.11): the quick gate fails at once if a configured model's build differs from its pin in
@@ -30,7 +34,7 @@ import json
 import sys
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
@@ -86,18 +90,23 @@ def build_baseline(report: dict, versions: dict) -> dict:
     results = report["results"]
     if report["summary"]["runs"] < 3:
         raise SystemExit("A baseline needs a run with --runs 3 or more (Ollama varies between runs).")
+    moved = report["summary"].get("kb_changed_during_run")
+    if moved:
+        raise SystemExit(f"Pages changed during this run ({', '.join(moved)}); it can't be a baseline.")
     cases = json.loads(eval_rag.EVAL_SET.read_text(encoding="utf-8"))["cases"]
     if len(results) != len(cases):
         raise SystemExit(f"A baseline needs the full set ({len(cases)} cases); this report has {len(results)}.")
     return {
         "created": date.today().isoformat(), **versions,
+        "kb_version": report["summary"].get("kb_version"),
         # the gate replays this mode: a verified-path baseline compared with fast-path runs would be meaningless
         "agent_mode": report["summary"].get("agent_mode", "shadow"),
         "eval_set_version": report["summary"].get("eval_set_version"), "runs": report["summary"]["runs"],
         "summary": report["summary"],
         "cases": {r["id"]: {"type": r["type"], "critical": r["critical"], "passed": r["passed"], "passes": r["passes"],
                             "runs": r["runs"], "ungrounded": _ungrounded_majority(r),
-                            "rules_values": rule_values(r.get("rules_keys", []))} for r in results},
+                            "rules_values": rule_values(r.get("rules_keys", [])),
+                            "page_versions": r.get("page_versions", {})} for r in results},
     }
 
 
@@ -116,7 +125,8 @@ def accept_cases(baseline: dict, report: dict, versions: dict, today: str) -> Li
             raise SystemExit(f"{r['id']} did not pass by majority ({r['passes']}/{r['runs']}); not accepted.")
         baseline["cases"][r["id"]].update(passed=True, passes=r["passes"], runs=r["runs"],
                                           ungrounded=_ungrounded_majority(r),
-                                          rules_values=rule_values(r.get("rules_keys", [])))
+                                          rules_values=rule_values(r.get("rules_keys", [])),
+                                          page_versions=r.get("page_versions", {}))
         accepted.append(r["id"])
     baseline["summary"]["passed"] = sum(c["passed"] for c in baseline["cases"].values())
     baseline.setdefault("history", []).append({"date": today, "accepted": accepted, **versions})
@@ -125,9 +135,18 @@ def accept_cases(baseline: dict, report: dict, versions: dict, today: str) -> Li
     return accepted
 
 
-def compare(baseline: dict, results: List[dict]) -> Dict[str, List[str]]:
-    out: Dict[str, List[str]] = {"regressions": [], "new_ungrounded": [], "rule_changes": [], "improvements": [],
-                                 "new_cases": [], "unstable": []}
+def changed_pages(base: dict, result: dict, snapshot: Optional[Dict[str, str]]) -> List[str]:
+    """The pages this case read in the baseline whose version differs now. With the run's snapshot every baseline
+    page is checked; without one (an older report) only the pages the case read again."""
+    now = snapshot if snapshot is not None else result.get("page_versions", {})
+    return sorted(url for url, version in (base.get("page_versions") or {}).items()
+                  if (url in now or snapshot is not None) and now.get(url, "missing") != version)
+
+
+def compare(baseline: dict, results: List[dict], snapshot: Optional[Dict[str, str]] = None) -> Dict[str, List[str]]:
+    out: Dict[str, List[str]] = {"regressions": [], "changed_page_failures": [], "new_ungrounded": [],
+                                 "rule_changes": [], "page_changes": [], "improvements": [], "new_cases": [],
+                                 "unstable": []}
     for r in results:
         base = baseline["cases"].get(r["id"])
         if base is None:
@@ -136,8 +155,12 @@ def compare(baseline: dict, results: List[dict]) -> Dict[str, List[str]]:
         changed = [k for k, v in rule_values(r.get("rules_keys", [])).items() if base["rules_values"].get(k) != v]
         if changed:
             out["rule_changes"].append(f"{r['id']} ({', '.join(changed)})")
+        pages = changed_pages(base, r, snapshot)
+        if pages:
+            out["page_changes"].append(f"{r['id']} ({', '.join(pages)})")
         if base["passed"] and not r["passed"]:
-            out["regressions"].append(f"{r['id']} ({r['passes']}/{r['runs']} passed)")
+            key = "changed_page_failures" if pages else "regressions"
+            out[key].append(f"{r['id']} ({r['passes']}/{r['runs']} passed)")
         elif not base["passed"] and r["passed"]:
             out["improvements"].append(r["id"])
         if not base["ungrounded"] and _ungrounded_majority(r):
@@ -213,15 +236,23 @@ async def run_gate(args) -> int:
                     r.update(run_results=runs, runs=len(runs), passes=passes, passed=passes * 2 > len(runs),
                              stable=passes in (0, len(runs)))
 
-    findings = compare(baseline, results)
+    findings = compare(baseline, results, report.get("kb_snapshot"))
     versions = await _versions(baseline["model"])
-    failed = bool(findings["regressions"] or findings["new_ungrounded"] or findings["rule_changes"])
+    moved = report["summary"].get("kb_changed_during_run") or []
+    failed = bool(findings["regressions"] or findings["changed_page_failures"] or findings["new_ungrounded"]
+                  or findings["rule_changes"] or moved)
 
     print("\n" + "=" * 72)
     print(f"Eval gate ({'full' if args.full else 'quick'}): {sum(r['passed'] for r in results)}/{len(results)} cases pass "
           f"| baseline {baseline['created']}: {baseline['summary']['passed']}/{baseline['summary']['cases']}")
-    for key, label in (("regressions", "REGRESSION"), ("new_ungrounded", "NEW INVENTED NUMBERS"),
+    for url in moved:
+        print(f"  RUN INVALID: this page changed during the run: {url}")
+    for key, label in (("regressions", "REGRESSION"),
+                       ("changed_page_failures", "CAN'T JUDGE - fails, but its pages changed since the baseline; "
+                                                 "compare with main on today's pages or re-check by hand"),
+                       ("new_ungrounded", "NEW INVENTED NUMBERS"),
                        ("rule_changes", "RULE CHANGED - re-check, then refresh the baseline"),
+                       ("page_changes", "page changed since the baseline"),
                        ("improvements", "improved"), ("new_cases", "new case (not gated until the baseline is refreshed)"),
                        ("unstable", "unstable across runs")):
         for item in findings[key]:
@@ -229,6 +260,12 @@ async def run_gate(args) -> int:
     for key in ("model_digest", "prompt_version", "rules_version"):
         if versions[key] != baseline.get(key):
             print(f"  note: {key} changed since the baseline ({baseline.get(key)} -> {versions[key]})")
+    kb_now = report["summary"].get("kb_version")
+    if not baseline.get("kb_version"):
+        print("  note: the baseline has no page versions (made before 2026-11-29): a changed page shows as a "
+              "regression; refresh the baseline")
+    elif kb_now != baseline["kb_version"]:
+        print(f"  note: the knowledge base changed since the baseline ({baseline['kb_version']} -> {kb_now})")
     if pin_problem:
         print("  note: evaluated on unpinned model builds; if this run is acceptable, refresh the baseline and run "
               "scripts/pin_models.py --accept")

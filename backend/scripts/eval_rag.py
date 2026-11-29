@@ -39,8 +39,8 @@ BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
 from app.core.config import settings  # noqa: E402
-from app.core.database import engine  # noqa: E402
-from app.services import kb_freeze, prompt_registry  # noqa: E402
+from app.core.database import AsyncSessionLocal, engine  # noqa: E402
+from app.services import kb_freeze, kb_version, prompt_registry  # noqa: E402
 from app.services import rag_pipeline as rag_module  # noqa: E402
 from app.services.cache_service import intent_cache  # noqa: E402
 from app.services.llm import llm_service  # noqa: E402
@@ -173,6 +173,9 @@ async def run_case(case: dict, stream: bool, captured: dict) -> dict:
         "latency_s": round(latency, 1), "route": path, "source": metrics.get("source"), "llm_called": metrics.get("llm_called"),
         "evidence": metrics.get("evidence"),
         "citations": [c.get("url") for c in r.get("sources", [])], "answer": r["answer"], **s,
+        # every page retrieval returned, cited or not: an unanswerable case cites nothing but still read pages
+        "retrieved": sorted({c["url"] for step in trace.steps if step["name"] == "retrieval"
+                             for c in step.get("chunks") or [] if c.get("url")}),
         "prompt_tokens": llm.prompt_tokens if llm else None, "output_tokens": llm.output_tokens if llm else None,
         "prompt_s": llm.prompt_s if llm else None, "generation_s": llm.generation_s if llm else None,
         "tokens_per_second": llm.tokens_per_second if llm else None,
@@ -378,13 +381,37 @@ async def main(argv=None) -> List[dict]:
     return reports
 
 
+async def _kb_snapshot() -> Dict[str, str]:
+    async with AsyncSessionLocal() as db:
+        return await kb_version.snapshot(db)
+
+
+def add_page_versions(report: dict, before: Dict[str, str], after: Dict[str, str], frozen: bool) -> None:
+    """The page versions the run used (kb_version): the knowledge base's fingerprint, the pages that changed during
+    the run (a non-empty list makes the run unusable for the gate), and for each case the versions of the pages
+    its answers read (retrieved or cited), so the gate can tell a worse answer from a changed page."""
+    moved = kb_version.changed(before, after)
+    report["summary"].update(kb_frozen=frozen, kb_version=kb_version.fingerprint(before), kb_pages=len(before),
+                             kb_changed_during_run=moved)
+    report["kb_snapshot"] = before  # every page's version, for the gate (pages a baseline case read may go unread now)
+    if moved:
+        print(f"WARNING: {len(moved)} page(s) changed during this run; the gate will not use it: "
+              + ", ".join(moved[:5]), flush=True)
+    for result in report["results"]:
+        read = [url for run in result["run_results"]
+                for url in (run.get("citations") or []) + (run.get("retrieved") or [])]
+        result["page_versions"] = kb_version.versions_of(read, before)
+
+
 async def _run_models(args, cases: list, system_prompt: Optional[str], frozen: bool) -> List[dict]:
     reports = []
     for model in args.models.split(","):
         mode = _mode_name(args.baseline, args.stream)
         print(f"\n=== {model} ({mode}) - {len(cases)} cases x {args.runs} run(s) ===", flush=True)
+        before = await _kb_snapshot()
         report = await run_model(model.strip(), cases, args.baseline, args.stream, args.runs, system_prompt)
-        report["summary"]["kb_frozen"] = frozen
+        after = await _kb_snapshot()
+        add_page_versions(report, before, after, frozen)
         if args.out:
             path = Path(args.out)
         else:
