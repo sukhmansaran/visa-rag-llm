@@ -114,3 +114,66 @@ def test_full_run_may_evaluate_a_new_build():
 
 def test_pinned_builds_pass_through():
     assert eval_gate.pin_gate_problem(_pin_report("ok"), full=False) == ""
+
+
+# ---------------------------------------------------------------- page versions (kb_version, 2026-11-29)
+
+WORK = "https://www.canada.ca/work.html"
+FEES = "https://ircc.canada.ca/fees.asp"
+
+
+def with_pages(base, case_id, pages):
+    base["cases"][case_id]["page_versions"] = pages
+    return base
+
+
+def test_a_failing_case_whose_page_changed_is_not_called_a_regression_but_still_fails():
+    base = with_pages(baseline({"a": (True, False, {})}), "a", {WORK: "old"})
+    findings = eval_gate.compare(base, [result("a", False)], snapshot={WORK: "new", FEES: "f"})
+    assert findings["changed_page_failures"] == ["a (0/1 passed)"] and not findings["regressions"]
+    assert findings["page_changes"] == [f"a ({WORK})"]
+
+
+def test_a_failing_case_on_unchanged_pages_is_a_regression():
+    base = with_pages(baseline({"a": (True, False, {})}), "a", {WORK: "same"})
+    findings = eval_gate.compare(base, [result("a", False)], snapshot={WORK: "same"})
+    assert findings["regressions"] == ["a (0/1 passed)"] and not findings["changed_page_failures"]
+
+
+def test_a_page_the_case_read_before_but_not_now_is_still_checked_against_the_snapshot():
+    base = with_pages(baseline({"a": (True, False, {})}), "a", {WORK: "old"})
+    findings = eval_gate.compare(base, [result("a", False)], snapshot={})   # the page left the knowledge base
+    assert findings["changed_page_failures"] and findings["page_changes"] == [f"a ({WORK})"]
+
+
+def test_a_passing_case_whose_page_changed_is_only_noted():
+    base = with_pages(baseline({"a": (True, False, {})}), "a", {WORK: "old"})
+    findings = eval_gate.compare(base, [result("a", True)], snapshot={WORK: "new"})
+    assert findings["page_changes"] and not findings["changed_page_failures"] and not findings["regressions"]
+
+
+def test_an_older_baseline_without_page_versions_compares_as_before():
+    findings = eval_gate.compare(baseline({"a": (True, False, {})}), [result("a", False)], snapshot={WORK: "x"})
+    assert findings["regressions"] == ["a (0/1 passed)"] and not findings["page_changes"]
+
+
+def test_a_run_during_which_pages_changed_cannot_be_a_baseline():
+    report = {"summary": {"runs": 3, "model": "m", "kb_changed_during_run": [WORK]}, "results": []}
+    with pytest.raises(SystemExit, match="changed during this run"):
+        eval_gate.build_baseline(report, {})
+
+
+def test_the_report_records_the_pages_each_case_read_and_any_change_during_the_run():
+    import eval_rag
+
+    report = {"summary": {}, "results": [
+        {"run_results": [{"citations": [WORK + "#hours"], "retrieved": [WORK, FEES]}, {"citations": [], "retrieved": []}]},
+        {"run_results": [{"citations": [], "retrieved": []}]}]}
+    before, after = {WORK: "w1", FEES: "f1"}, {WORK: "w2", FEES: "f1"}
+    eval_rag.add_page_versions(report, before, after, frozen=True)
+
+    assert report["results"][0]["page_versions"] == {FEES: "f1", WORK: "w1"}
+    assert report["results"][1]["page_versions"] == {}
+    s = report["summary"]
+    assert s["kb_changed_during_run"] == [WORK] and s["kb_pages"] == 2 and s["kb_frozen"] is True
+    assert report["kb_snapshot"] == before
