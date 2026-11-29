@@ -37,6 +37,7 @@ def test_all_rule_facts_have_valid_source_and_verification_dates():
         "provincial_attestation_letter",
         "express_entry_stem",
         "visitor_visa",
+        "letter_of_acceptance",
     ]
 
     for key in rule_keys:
@@ -68,6 +69,7 @@ def test_no_rule_fact_is_older_than_90_days():
         "provincial_attestation_letter",
         "express_entry_stem",
         "visitor_visa",
+        "letter_of_acceptance",
     ]
 
     # Real current date: a hardcoded date here meant the check could never actually go stale

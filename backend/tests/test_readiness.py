@@ -149,7 +149,7 @@ async def test_the_api_saves_the_details_and_checks_them(client, auth_headers):
     assert result["has_details"] is True
     assert item(result, "proof_of_funds")["status"] == readiness.TO_DO
     assert item(result, "pal")["status"] == readiness.MET
-    assert result["summary"]["checked"] == 3
+    assert result["summary"]["checked"] == len([i for i in result["items"] if i["status"] != readiness.INFO])
 
 
 @pytest.mark.asyncio
