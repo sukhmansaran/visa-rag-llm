@@ -271,3 +271,39 @@ async def test_a_tier_sweep_checks_only_its_priority_and_ingests_nothing(db_sess
     assert item.url == FUNDS_PAGE and item.status == "pending" and "eval_cases" in item.analysis
     after = store.collection.get(where={"source_id": pages["funds"].id}, include=["documents"])["documents"]
     assert after == before                                           # nothing ingested
+
+
+# ---------------------------------------------------------------- the summary must match the direction of the change
+
+MCGILL_SUMMARY = ("The page content has been updated with new types of cookies, including Performance and Marketing "
+                  "cookies, replacing the previous categories of Essential and Performance cookies.")
+COOKIE_LINES = ["We use cookies to help improve the usability of our websites.", "What are you comfortable with?",
+                "Essential cookies that allow our website to function"]
+
+
+def test_a_summary_claiming_additions_for_a_removal_only_change_is_dropped():
+    """2026-11-29, McGill: five cookie-banner lines removed, nothing added; the model wrote 'updated with new ...'."""
+    assert "only removes lines" in policy_watch.direction_problem(MCGILL_SUMMARY, COOKIE_LINES, [])
+    assert not policy_watch.direction_problem("The cookie notice was removed from the page.", COOKIE_LINES, [])
+
+
+def test_a_summary_claiming_removals_for_an_addition_only_change_is_dropped():
+    assert "only adds lines" in policy_watch.direction_problem("The fee was removed.", [], ["A new line."])
+    assert not policy_watch.direction_problem("A paragraph on biometrics was added.", [], ["A new line."])
+
+
+def test_a_change_with_both_removals_and_additions_is_not_judged_by_direction():
+    assert not policy_watch.direction_problem("The amount changed from 20,635 to 23,448.", ["old"], ["new"])
+
+
+@pytest.mark.asyncio
+async def test_a_wrong_direction_summary_is_replaced_by_codes(db_session, pages, web, fake_llm):
+    # one intro sentence pair removed, nothing added (the funds figure stays)
+    web[FUNDS_PAGE] = OLD.replace("Proof of financial support. You must prove that you can support yourself while you "
+                                  "study in Canada. ", "", 1)
+    fake_llm.when(r"review a change to an official", {"summary": "The page now includes a new funds table.",
+                                                       "kind": "structure"})
+    await policy_watch.sweep(db_session)
+    [item] = await items(db_session)
+    assert item.analysis["summary_by"] == "code" and item.analysis["lines_added"] == 0
+    assert "new funds table" not in item.analysis["summary"]
