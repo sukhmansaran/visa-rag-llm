@@ -29,7 +29,7 @@ from app.services.guardrails.output_guardrail import output_guardrail
 from app.services.guardrails.legal_disclaimer import legal_disclaimer_engine
 from app.services.tourist_service import get_tourist_context
 from app.services.tracing import current_trace, trace_step
-from app.services import amount_guard, answer_shape, verified_cache
+from app.services import amount_guard, answer_shape, name_guard, verified_cache
 from app.services.decomposition import decompose, needs_split
 from app.services.evidence import PartResult, answer_part, compose, evidence_context, source_texts, verification
 from app.services.iteration import better, refine_query
@@ -578,6 +578,7 @@ class RAGPipeline:
                     answer = normalize_markdown_output(answer)
                     step["chars"] = len(answer)
                 answer = await self._guard_shape(answer, generation_args, metrics)
+                answer = self._guard_names(answer, combined_context, query, metrics)
                 answer = self._guard_amounts(answer, combined_context, query, metrics)
 
             # Output Guardrail & Leakage Shield Validation
@@ -669,6 +670,7 @@ class RAGPipeline:
                 # The text already streamed is replaced in the chat by the final answer (the done event's
                 # full_response), which is also what's saved and cached
                 full_response = await self._guard_shape(full_response, generation_args, metrics)
+                full_response = self._guard_names(full_response, combined_context, query, metrics)
                 full_response = self._guard_amounts(full_response, combined_context, query, metrics)
 
                 # Legal & High-Risk Disclaimer Evaluation (Milestone 3 - Task 3.3)
@@ -718,19 +720,20 @@ class RAGPipeline:
         check never saw it), the user is told plainly that no answer could be written."""
         if not settings.ANSWER_SHAPE_GUARD:
             return answer
-        cleaned = answer_shape.strip_echoed_framing(answer)
+        framed = answer_shape.strip_echoed_framing(answer)
+        cleaned, repeats = answer_shape.drop_repeats(framed)
         if not answer_shape.is_hollow(cleaned):
             if cleaned != answer.strip():
                 with trace_step("answer_shape") as step:
-                    step.update(stripped=True, hollow=False)
+                    step.update(stripped=framed != answer.strip(), repeats=repeats, hollow=False)
             return cleaned
         with trace_step("answer_shape") as step:
             step.update(stripped=cleaned != answer.strip(), hollow=True, first=cleaned[:80])
             result = "fallback"
             try:
                 retry_args = dict(generation_args, user_prompt=generation_args["user_prompt"] + answer_shape.RETRY_NUDGE)
-                retried = answer_shape.strip_echoed_framing(
-                    normalize_markdown_output(await llm_service.generate_answer(**retry_args)))
+                retried = answer_shape.drop_repeats(answer_shape.strip_echoed_framing(
+                    normalize_markdown_output(await llm_service.generate_answer(**retry_args))))[0]
                 if not answer_shape.is_hollow(retried) and output_guardrail.validate_output(retried).is_valid:
                     cleaned, result = retried, "retry"
             except AIServiceUnavailableError:
@@ -738,6 +741,19 @@ class RAGPipeline:
             step["result"] = result
         metrics["hollow_answer"] = result
         return cleaned if result == "retry" else answer_shape.HOLLOW_FALLBACK
+
+    @staticmethod
+    def _guard_names(answer: str, context: str, query: str, metrics: Dict[str, Any]) -> str:
+        """M8.6: a fast-path answer keeps no sentence naming something the context and question don't (name_guard).
+        Traced only when it removes something."""
+        if not settings.NAME_GUARD or metrics.get("hollow_answer") == "fallback":
+            return answer
+        answer_after, removed = name_guard.check(answer, context, query)
+        if removed:
+            with trace_step("name_guard") as step:
+                step["removed"] = removed
+            metrics["names_removed"] = removed
+        return answer_after
 
     @staticmethod
     def _guard_amounts(answer: str, context: str, query: str, metrics: Dict[str, Any]) -> str:

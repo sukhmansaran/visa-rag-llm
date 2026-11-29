@@ -14,7 +14,7 @@ Only money amounts: other numbers are often the model's own arithmetic ("28 poin
 """
 
 import re
-from typing import Tuple
+from typing import Callable, Tuple
 
 _MONEY = re.compile(
     r"(?:(?:CAD|CA\$|C\$|\$)\s?(\d[\d,]*(?:\.\d+)?))|(?:(\d[\d,]*(?:\.\d+)?)\s?(?:CAD\b|Canadian dollars|dollars))",
@@ -43,28 +43,50 @@ def _ungrounded(text: str, known: set) -> bool:
     return any(_value(a or b) not in known for a, b in _MONEY.findall(text))
 
 
-def check(answer: str, context: str, question: str = "") -> Tuple[str, int]:
-    """The answer without the sentences holding an amount the context and question don't state, and how many were
-    removed. Unchanged (and 0) when every amount is stated."""
-    known = _values(context) | _values(question)
-    if not _ungrounded(answer or "", known):
-        return answer, 0
+_LEADING_CITATIONS = re.compile(r"^((?:\[Sources?\s*[\d, ]+\]\s*)+)")
+
+
+def _sentences(text: str) -> list:
+    """Split at sentence ends. The model writes a citation after the full stop ("...letter. [Source 1] The next
+    one"), so a citation that starts a piece belongs to the sentence before it and moves back there: otherwise
+    removing the next sentence took the kept one's citation with it."""
+    pieces = _SENTENCE_END.split(text)
+    for n in range(1, len(pieces)):
+        lead = _LEADING_CITATIONS.match(pieces[n])
+        if lead:
+            pieces[n - 1] = f"{pieces[n - 1]} {lead.group(1).strip()}"
+            pieces[n] = pieces[n][lead.end():]
+    return [p for p in pieces if p.strip()]
+
+
+def drop_sentences(answer: str, bad: Callable[[str], bool]) -> Tuple[str, int]:
+    """The answer without the sentences `bad` flags, and how many went. A bullet's marker ("- ", "1. ") stays when
+    only its first sentence goes; a line left empty goes. Shared with name_guard."""
     removed = 0
     lines = []
     for line in answer.split("\n"):
-        if not _ungrounded(line, known):
+        if not bad(line):
             lines.append(line)
             continue
-        marker = _MARKER.match(line).group(0)  # "- " / "1. ": stays when the bullet's first sentence goes
+        marker = _MARKER.match(line).group(0)
         kept = []
-        for sentence in _SENTENCE_END.split(line[len(marker):]):
-            if _ungrounded(sentence, known):
+        for sentence in _sentences(line[len(marker):]):
+            if bad(sentence):
                 removed += 1
             else:
                 kept.append(sentence)
         rest = " ".join(kept)
         if not _EMPTY_LINE.match(rest):
             lines.append(marker + rest)
-    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(), removed
+
+
+def check(answer: str, context: str, question: str = "") -> Tuple[str, int]:
+    """The answer without the sentences holding an amount the context and question don't state, and how many were
+    removed. Unchanged (and 0) when every amount is stated."""
+    known = _values(context) | _values(question)
+    if not _ungrounded(answer or "", known):
+        return answer, 0
+    text, removed = drop_sentences(answer, lambda s: _ungrounded(s, known))
     note = NOTE.format(what="that amount" if removed == 1 else "those amounts", it="it" if removed == 1 else "them")
     return (f"{text}\n\n{note}" if text else note), removed

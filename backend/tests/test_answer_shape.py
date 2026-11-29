@@ -32,6 +32,25 @@ def test_an_inline_citation_line_is_not_a_header():
     assert answer_shape.strip_echoed_framing(answer) == answer
 
 
+LAGOS = "You can find the location of a visa application centre (VAC) in Lagos by contacting the VAC directly."
+
+
+def test_a_repeated_paragraph_is_given_once():
+    answer = f"If you need to give biometrics, you will get a letter. [Source 1]\n\n{LAGOS}\n\n{LAGOS} [Source 2]\n\nNote."
+    text, removed = answer_shape.drop_repeats(answer)
+    assert removed == 1 and text.count("Lagos") == 1 and text.endswith("Note.")
+
+
+def test_a_repeated_bullet_is_given_once_and_short_repeats_stay():
+    text, removed = answer_shape.drop_repeats(f"- {LAGOS}\n- You need a permit.\n- {LAGOS}\n- You need a permit.")
+    assert removed == 1 and text == f"- {LAGOS}\n- You need a permit.\n- You need a permit."
+
+
+def test_different_paragraphs_are_untouched():
+    answer = "You need CLB 7 for a degree. [Source 1]\n\nYou need CLB 5 for a college program. [Source 1]"
+    assert answer_shape.drop_repeats(answer) == (answer, 0)
+
+
 def test_labels():
     assert describe({"name": "answer_shape", "hollow": False, "stripped": True}) is None
     assert describe({"name": "answer_shape", "hollow": True, "result": "retry"}).startswith("The first draft had no")

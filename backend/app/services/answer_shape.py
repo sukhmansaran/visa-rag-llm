@@ -39,6 +39,35 @@ def strip_echoed_framing(answer: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
 
 
+REPEAT_MIN_WORDS = 6
+
+
+def _same_text(block: str) -> str:
+    return " ".join(_CITATION.sub(" ", block).lower().split()).strip(" -*.")
+
+
+def drop_repeats(answer: str) -> tuple:
+    """(answer, blocks removed): a paragraph or bullet that repeats an earlier one word for word (case, spacing and
+    citations aside) is removed; the model sometimes writes the same sentence twice (the Lagos VAC answer of
+    2026-11-16). Blocks under REPEAT_MIN_WORDS words are left alone."""
+    if not answer:
+        return answer, 0
+    seen, kept, removed = set(), [], 0
+    for block in re.split(r"(\n\s*\n|\n(?=\s*[-*] ))", answer):
+        key = _same_text(block)
+        if key and len(key.split()) >= REPEAT_MIN_WORDS:
+            if key in seen:
+                removed += 1
+                if kept and not kept[-1].strip():
+                    kept.pop()  # its separator goes with it
+                continue
+            seen.add(key)
+        kept.append(block)
+    if not removed:
+        return answer, 0
+    return re.sub(r"\n{3,}", "\n\n", "".join(kept)).strip(), removed
+
+
 def is_hollow(answer: str) -> bool:
     # a word: a whitespace-separated token with a letter of any script in it (numbers alone are not an answer)
     words = [t for t in _CITATION.sub(" ", answer or "").split() if any(ch.isalpha() for ch in t)]

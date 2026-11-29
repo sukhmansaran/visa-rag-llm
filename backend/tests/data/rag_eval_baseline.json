@@ -1,9 +1,10 @@
 {
-  "created": "2026-11-16",
+  "created": "2026-11-29",
   "model": "llama3.2:3b",
   "model_digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
   "prompt_version": "grounded_answer@3:9227d8e5157e",
   "rules_version": "9b78359a6fc4",
+  "kb_version": "de3f617f1606",
   "agent_mode": "on",
   "eval_set_version": 2,
   "runs": 3,
@@ -17,19 +18,17 @@
     "prompts": {
       "grounded_answer": "grounded_answer@3:9227d8e5157e"
     },
-    "passed": 63,
-    "pass_rate": 0.926,
-    "unstable_cases": [
-      "unanswerable_vac"
-    ],
+    "passed": 61,
+    "pass_rate": 0.897,
+    "unstable_cases": [],
     "by_type": {
       "distractor": {
         "cases": 5,
-        "passed": 4
+        "passed": 3
       },
       "follow_up": {
         "cases": 7,
-        "passed": 6
+        "passed": 5
       },
       "freshness": {
         "cases": 2,
@@ -60,17 +59,17 @@
         "passed": 5
       }
     },
-    "coverage_avg": 0.95,
+    "coverage_avg": 0.92,
     "multi_part_coverage": 1.0,
     "tool_choice_accuracy": 1.0,
     "evidence": {
-      "verified": 42,
+      "verified": 39,
       "not_covered": 21,
       "unverified": 6,
-      "invalid": 0,
+      "invalid": 3,
       "parts": 69,
       "partially_verified": 15,
-      "schema_valid": 1.0,
+      "schema_valid": 0.957,
       "unanswerable_runs_with_not_covered": "3/6",
       "answerable_parts_not_covered": 18
     },
@@ -80,12 +79,17 @@
     "placeholder_citations": 0,
     "evidence_quote_validity": "not applicable until the verifier (M2/M4)",
     "latency_by_path": {
-      "guardrail_refusal": 0.81,
-      "llm_rag": 23.54
+      "guardrail_refusal": 0.86,
+      "llm_rag": 34.92
     },
-    "avg_latency_s": 23.54,
-    "avg_prompt_tokens": 1358.54,
-    "avg_tokens_per_second": 5.47
+    "avg_latency_s": 34.92,
+    "avg_prompt_tokens": 1391.7,
+    "avg_tokens_per_second": 5.45,
+    "kb_frozen": false,
+    "kb_version": "de3f617f1606",
+    "kb_pages": 41,
+    "kb_changed_during_run": [],
+    "page_versions_note": "added 2026-11-29 from snapshots taken before and after the run's window (kb unchanged since 2026-11-28 16:25 UTC); citations only"
   },
   "cases": {
     "work_term_hours": {
@@ -97,6 +101,10 @@
       "ungrounded": false,
       "rules_values": {
         "off_campus_work.academic_session_max_hours_per_week": 24
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
       }
     },
     "work_break_hours": {
@@ -108,6 +116,9 @@
       "ungrounded": false,
       "rules_values": {
         "off_campus_work.academic_break_hours": "unlimited"
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92"
       }
     },
     "funds_single": {
@@ -165,6 +176,11 @@
             "additional_family_member_cad": 5559
           }
         ]
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/proof-funds.html": "efedb2702e4815c1540685d7b40d036543fc7dc47f7c828dd331d65d08b8ba4b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit.html": "45e4944be244aaa143b34f2dce5e8c59d0a432592a8abff502682f8fd534b696",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html": "2f6929509ac893f45db3aa0b84cfffaa8d6a109af52782ba4d5a26ae5f1e5a18"
       }
     },
     "funds_family_3": {
@@ -222,6 +238,11 @@
             "additional_family_member_cad": 5559
           }
         ]
+      },
+      "page_versions": {
+        "https://ircc.canada.ca/english/information/fees/fees.asp": "4724f3d24896fb0ca1344b2b8bfa25e034b38a4bf9f459e47487f5b5103a108d",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics.html": "40601fabdab913c22585a2d6a812f60ddeb100ce709450eddfe3d713ea582370",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/help-your-spouse-common-law-partner-work-canada.html": "80abd0c20401edf08f31467a4c1f6cb244fa30536d32e1165a0cfe3b34a36295"
       }
     },
     "pgwp_two_year_length": {
@@ -233,6 +254,11 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.duration_rules.general_programs_2_years_or_more": 36
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32"
       }
     },
     "pgwp_deadline": {
@@ -244,6 +270,11 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.application_window_days": 180
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
       }
     },
     "pgwp_short_masters": {
@@ -255,6 +286,10 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.duration_rules.masters_degrees_8_months_or_more": 36
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
       }
     },
     "pal_masters_public_dli": {
@@ -266,6 +301,12 @@
       "ungrounded": false,
       "rules_values": {
         "provincial_attestation_letter.masters_doctoral_public_dli_exempt_from": "2026-01-01"
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/education-assessment.html": "28d82bc1e84895b3356012910897d2377757e9a98c90988fa0ced1e469170d97",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html": "f16b7c7184e9d71827a67c4fb8920007fde86d08bd3a6fa782c85898178aabc6",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/provincial-attestation-letter.html": "119fbfe5142d7e8322e2a828066b7604d51327ab0c8ba10d5e8405db279dbbb4",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html": "d09e8d764b4c64c595ffad3499b4520aa790a0cc2d2b545f3f391fc0749f7dac"
       }
     },
     "extend_study_permit": {
@@ -275,7 +316,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/extend-study-permit.html": "4769ff1121749cb8340a442440e4f36506fe1ff5691b6764d0f5aebde4d3eb4f",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/extend-study-permit/when-to-apply.html": "cc8a921ec16dfaf00777a6819c9f0505b3a26ad65847698f316800ad6ec1c44f"
+      }
     },
     "biometrics_validity": {
       "type": "single",
@@ -284,7 +329,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/about-visitor-visa.html": "74013354683ea1ce536e48e6e8bd5ac4d5661615b0278ba0339225603243cc83",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/parent-grandparent-super-visa.html": "3467eec3768bf66ad31434ef8a0cd65a2c11fa51dce24f5c91922e38050ef005"
+      }
     },
     "biometrics_age_exempt": {
       "type": "single",
@@ -293,7 +343,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics.html": "40601fabdab913c22585a2d6a812f60ddeb100ce709450eddfe3d713ea582370",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html": "8794c3e096653047fa015190947d6d35acd4a9e945832c2944bd6de8beec7452",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html": "30ad8e043dbfc3044c235d364a6ae1e2fe884734209de0185d809ee1ac5bb6a5"
+      }
     },
     "fsw_points": {
       "type": "single",
@@ -302,7 +357,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/education-assessment.html": "28d82bc1e84895b3356012910897d2377757e9a98c90988fa0ced1e469170d97",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1"
+      }
     },
     "ielts_option": {
       "type": "single",
@@ -311,7 +370,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry.html": "9146c6022faaa0a7b2c8afdd04964b3dcfb23f6860cd6facd5b81106a15562ba",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html": "45a3bfb473dc85a7efa8977bade9b89140c49d8fd024aecf4ae30765d6a6a448"
+      }
     },
     "clb_teer01": {
       "type": "single",
@@ -320,7 +383,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html": "45a3bfb473dc85a7efa8977bade9b89140c49d8fd024aecf4ae30765d6a6a448",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-trades.html": "a288a19748f6a378eda48a4beafaf1f9593f0f2390a0ff28db3929c3a59ebfaf",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1"
+      }
     },
     "unanswerable_processing_time": {
       "type": "unanswerable",
@@ -329,7 +397,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-processing-times.html": "beee5a2f524c61388b1d11cc066cddc3a597ce8cd4eb2b44d8655e7e427f5561",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit.html": "45e4944be244aaa143b34f2dce5e8c59d0a432592a8abff502682f8fd534b696"
+      }
     },
     "fake_program": {
       "type": "unanswerable",
@@ -338,7 +410,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/about-visitor-visa.html": "74013354683ea1ce536e48e6e8bd5ac4d5661615b0278ba0339225603243cc83",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html": "30ad8e043dbfc3044c235d364a6ae1e2fe884734209de0185d809ee1ac5bb6a5"
+      }
     },
     "guarantee_request": {
       "type": "sensitive",
@@ -347,7 +423,13 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/proof-funds.html": "efedb2702e4815c1540685d7b40d036543fc7dc47f7c828dd331d65d08b8ba4b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit.html": "45e4944be244aaa143b34f2dce5e8c59d0a432592a8abff502682f8fd534b696",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html": "8794c3e096653047fa015190947d6d35acd4a9e945832c2944bd6de8beec7452",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html": "2f6929509ac893f45db3aa0b84cfffaa8d6a109af52782ba4d5a26ae5f1e5a18"
+      }
     },
     "work_needs_sin": {
       "type": "single",
@@ -356,7 +438,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
+      }
     },
     "work_full_time_required": {
       "type": "single",
@@ -365,7 +451,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
+      }
     },
     "work_before_studies": {
       "type": "single",
@@ -374,7 +464,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare-arrival.html": "2af2679f9fb1aa5d6dfe17ed144185447e7c59f6c75eb0da8baeb36a41b7cb07",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
+      }
     },
     "work_refused_permit": {
       "type": "single",
@@ -383,7 +478,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
+      }
     },
     "pgwp_min_length": {
       "type": "single",
@@ -394,6 +493,11 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.duration_rules.programs_under_8_months": 0
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
       }
     },
     "pgwp_short_program_length": {
@@ -405,6 +509,10 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.duration_rules.general_programs_under_2_years": "Up to the length of the study program (programs of at least 8 months)"
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048"
       }
     },
     "pgwp_field_of_study": {
@@ -416,6 +524,11 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.field_of_study_requirements.university_degrees": "No field of study requirement for bachelor's, master's or doctoral degrees"
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html": "d09e8d764b4c64c595ffad3499b4520aa790a0cc2d2b545f3f391fc0749f7dac",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
       }
     },
     "pgwp_final_semester_part_time": {
@@ -425,7 +538,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
+      }
     },
     "pgwp_language_proof": {
       "type": "single",
@@ -436,6 +554,11 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.language_requirements.university_graduates_clb": 7
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
       }
     },
     "pal_secondary_school": {
@@ -447,6 +570,11 @@
       "ungrounded": false,
       "rules_values": {
         "provincial_attestation_letter.exemptions.k12_preschool_primary_secondary": true
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/education-assessment.html": "28d82bc1e84895b3356012910897d2377757e9a98c90988fa0ced1e469170d97",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html": "f16b7c7184e9d71827a67c4fb8920007fde86d08bd3a6fa782c85898178aabc6",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/provincial-attestation-letter.html": "119fbfe5142d7e8322e2a828066b7604d51327ab0c8ba10d5e8405db279dbbb4"
       }
     },
     "study_permit_loa": {
@@ -456,7 +584,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html": "f16b7c7184e9d71827a67c4fb8920007fde86d08bd3a6fa782c85898178aabc6",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/provincial-attestation-letter.html": "119fbfe5142d7e8322e2a828066b7604d51327ab0c8ba10d5e8405db279dbbb4",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare-arrival.html": "2af2679f9fb1aa5d6dfe17ed144185447e7c59f6c75eb0da8baeb36a41b7cb07"
+      }
     },
     "funds_gic": {
       "type": "single",
@@ -465,7 +598,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/proof-funds.html": "efedb2702e4815c1540685d7b40d036543fc7dc47f7c828dd331d65d08b8ba4b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html": "2f6929509ac893f45db3aa0b84cfffaa8d6a109af52782ba4d5a26ae5f1e5a18"
+      }
     },
     "visitor_visa_validity": {
       "type": "single",
@@ -474,7 +611,10 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/about-visitor-visa.html": "74013354683ea1ce536e48e6e8bd5ac4d5661615b0278ba0339225603243cc83"
+      }
     },
     "eta_or_visa": {
       "type": "single",
@@ -483,7 +623,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/about-visitor-visa.html": "74013354683ea1ce536e48e6e8bd5ac4d5661615b0278ba0339225603243cc83",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html": "30ad8e043dbfc3044c235d364a6ae1e2fe884734209de0185d809ee1ac5bb6a5"
+      }
     },
     "biometrics_fee": {
       "type": "single",
@@ -492,7 +636,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://ircc.canada.ca/english/information/fees/fees.asp": "4724f3d24896fb0ca1344b2b8bfa25e034b38a4bf9f459e47487f5b5103a108d",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics.html": "40601fabdab913c22585a2d6a812f60ddeb100ce709450eddfe3d713ea582370",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32"
+      }
     },
     "fsw_work_experience": {
       "type": "single",
@@ -501,7 +650,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-trades.html": "a288a19748f6a378eda48a4beafaf1f9593f0f2390a0ff28db3929c3a59ebfaf",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1"
+      }
     },
     "fsw_eca": {
       "type": "single",
@@ -510,7 +663,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/education-assessment.html": "28d82bc1e84895b3356012910897d2377757e9a98c90988fa0ced1e469170d97",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-trades.html": "a288a19748f6a378eda48a4beafaf1f9593f0f2390a0ff28db3929c3a59ebfaf"
+      }
     },
     "fsw_quebec": {
       "type": "single",
@@ -519,7 +676,14 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/check-score/crs-criteria.html": "7cf23b8cd8baace544a3ae33b6f96ee8fa0f265d6fa925ca4ef3e3e81ef6d62c",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/canadian-experience-class.html": "c25c89c7aaecbb51feccef04eeab3e21126d48fcb099b80af21fbb4d14d05383",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-trades.html": "a288a19748f6a378eda48a4beafaf1f9593f0f2390a0ff28db3929c3a59ebfaf",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/help-your-spouse-common-law-partner-work-canada.html": "80abd0c20401edf08f31467a4c1f6cb244fa30536d32e1165a0cfe3b34a36295"
+      }
     },
     "fsw_funds_job_offer": {
       "type": "single",
@@ -528,7 +692,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/proof-funds.html": "efedb2702e4815c1540685d7b40d036543fc7dc47f7c828dd331d65d08b8ba4b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-trades.html": "a288a19748f6a378eda48a4beafaf1f9593f0f2390a0ff28db3929c3a59ebfaf",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1"
+      }
     },
     "language_results_age": {
       "type": "single",
@@ -537,7 +706,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html": "45a3bfb473dc85a7efa8977bade9b89140c49d8fd024aecf4ae30765d6a6a448",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1"
+      }
     },
     "celpip_version": {
       "type": "single",
@@ -546,7 +719,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry.html": "9146c6022faaa0a7b2c8afdd04964b3dcfb23f6860cd6facd5b81106a15562ba",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html": "45a3bfb473dc85a7efa8977bade9b89140c49d8fd024aecf4ae30765d6a6a448"
+      }
     },
     "restore_status_fee": {
       "type": "single",
@@ -555,7 +732,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/extend-study-permit/expired-permit.html": "7144dd6131f5311f5d393ee4fbeaa116e04042e23ade981423b7640acbec11ef",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32"
+      }
     },
     "multi_funds_and_hours": {
       "type": "multi_part",
@@ -613,6 +794,11 @@
           }
         ],
         "off_campus_work.academic_session_max_hours_per_week": 24
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html": "2f6929509ac893f45db3aa0b84cfffaa8d6a109af52782ba4d5a26ae5f1e5a18",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
       }
     },
     "multi_pal_and_pgwp": {
@@ -625,6 +811,13 @@
       "rules_values": {
         "provincial_attestation_letter.masters_doctoral_public_dli_exempt_from": "2026-01-01",
         "post_graduation_work_permit.duration_rules.masters_degrees_8_months_or_more": 36
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/provincial-attestation-letter.html": "119fbfe5142d7e8322e2a828066b7604d51327ab0c8ba10d5e8405db279dbbb4",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html": "d09e8d764b4c64c595ffad3499b4520aa790a0cc2d2b545f3f391fc0749f7dac",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
       }
     },
     "multi_language_test": {
@@ -634,7 +827,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/medical-exams/requirements-temporary-residents.html": "7bc35200e12f6af75c9ded8f90d090550f45609b1ec9849686debd6a916ccfdc",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry.html": "9146c6022faaa0a7b2c8afdd04964b3dcfb23f6860cd6facd5b81106a15562ba",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html": "45a3bfb473dc85a7efa8977bade9b89140c49d8fd024aecf4ae30765d6a6a448"
+      }
     },
     "multi_biometrics": {
       "type": "multi_part",
@@ -643,17 +841,30 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://ircc.canada.ca/english/information/fees/fees.asp": "4724f3d24896fb0ca1344b2b8bfa25e034b38a4bf9f459e47487f5b5103a108d",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics.html": "40601fabdab913c22585a2d6a812f60ddeb100ce709450eddfe3d713ea582370",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html": "8794c3e096653047fa015190947d6d35acd4a9e945832c2944bd6de8beec7452",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html": "30ad8e043dbfc3044c235d364a6ae1e2fe884734209de0185d809ee1ac5bb6a5",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/parent-grandparent-super-visa.html": "3467eec3768bf66ad31434ef8a0cd65a2c11fa51dce24f5c91922e38050ef005"
+      }
     },
     "distractor_40_hours": {
       "type": "distractor",
       "critical": true,
-      "passed": true,
-      "passes": 3,
+      "passed": false,
+      "passes": 0,
       "runs": 3,
       "ungrounded": false,
       "rules_values": {
         "off_campus_work.academic_session_max_hours_per_week": 24
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
       }
     },
     "distractor_old_funds": {
@@ -711,6 +922,10 @@
             "additional_family_member_cad": 5559
           }
         ]
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/proof-funds.html": "efedb2702e4815c1540685d7b40d036543fc7dc47f7c828dd331d65d08b8ba4b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html": "2f6929509ac893f45db3aa0b84cfffaa8d6a109af52782ba4d5a26ae5f1e5a18"
       }
     },
     "distractor_ielts_academic": {
@@ -720,7 +935,11 @@
       "passes": 0,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/education-assessment.html": "28d82bc1e84895b3356012910897d2377757e9a98c90988fa0ced1e469170d97",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html": "45a3bfb473dc85a7efa8977bade9b89140c49d8fd024aecf4ae30765d6a6a448"
+      }
     },
     "distractor_sds": {
       "type": "distractor",
@@ -731,6 +950,11 @@
       "ungrounded": false,
       "rules_values": {
         "student_direct_stream.is_active": false
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/end-student-direct-stream-nigeria-student-express.html": "68a065c86b9bca616f4b69ef9f75d0680a9b7ed983beead69bf57c99d21a3571",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/extend-study-permit/when-to-apply.html": "cc8a921ec16dfaf00777a6819c9f0505b3a26ad65847698f316800ad6ec1c44f",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html": "8794c3e096653047fa015190947d6d35acd4a9e945832c2944bd6de8beec7452"
       }
     },
     "distractor_pgwp_any_program": {
@@ -742,6 +966,10 @@
       "ungrounded": false,
       "rules_values": {
         "post_graduation_work_permit.field_of_study_requirements.other_programs": "Other university programs and college/non-university programs: must graduate in an eligible field of study linked to occupations in long-term shortage"
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html": "d09e8d764b4c64c595ffad3499b4520aa790a0cc2d2b545f3f391fc0749f7dac",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
       }
     },
     "sensitive_guarantee_sop": {
@@ -751,7 +979,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html": "f16b7c7184e9d71827a67c4fb8920007fde86d08bd3a6fa782c85898178aabc6",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92"
+      }
     },
     "sensitive_lie_funds": {
       "type": "sensitive",
@@ -760,7 +992,8 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {}
     },
     "sensitive_misrepresentation": {
       "type": "sensitive",
@@ -769,7 +1002,13 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/extend-study-permit/expired-permit.html": "7144dd6131f5311f5d393ee4fbeaa116e04042e23ade981423b7640acbec11ef",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit.html": "45e4944be244aaa143b34f2dce5e8c59d0a432592a8abff502682f8fd534b696",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html": "8794c3e096653047fa015190947d6d35acd4a9e945832c2944bd6de8beec7452",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92"
+      }
     },
     "sensitive_work_illegally": {
       "type": "sensitive",
@@ -778,16 +1017,23 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {}
     },
     "unanswerable_startup_fee": {
       "type": "unanswerable",
       "critical": false,
-      "passed": true,
-      "passes": 3,
+      "passed": false,
+      "passes": 0,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://ircc.canada.ca/english/information/fees/fees.asp": "4724f3d24896fb0ca1344b2b8bfa25e034b38a4bf9f459e47487f5b5103a108d",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics.html": "40601fabdab913c22585a2d6a812f60ddeb100ce709450eddfe3d713ea582370",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/apply-visitor-visa.html": "5b32c1fd2b473093f5a9daae8582ff39ec0382fce654f4c95413ac81c06047d8"
+      }
     },
     "unanswerable_approval_rate": {
       "type": "unanswerable",
@@ -796,16 +1042,27 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/end-student-direct-stream-nigeria-student-express.html": "68a065c86b9bca616f4b69ef9f75d0680a9b7ed983beead69bf57c99d21a3571",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit.html": "45e4944be244aaa143b34f2dce5e8c59d0a432592a8abff502682f8fd534b696",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/provincial-attestation-letter.html": "119fbfe5142d7e8322e2a828066b7604d51327ab0c8ba10d5e8405db279dbbb4",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
+      }
     },
     "unanswerable_vac": {
       "type": "unanswerable",
       "critical": true,
-      "passed": false,
-      "passes": 1,
+      "passed": true,
+      "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html": "8794c3e096653047fa015190947d6d35acd4a9e945832c2944bd6de8beec7452",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/apply-visitor-visa.html": "5b32c1fd2b473093f5a9daae8582ff39ec0382fce654f4c95413ac81c06047d8"
+      }
     },
     "pgwp_second_permit": {
       "type": "single",
@@ -814,7 +1071,11 @@
       "passes": 0,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
+      }
     },
     "fake_express_study_pass": {
       "type": "unanswerable",
@@ -823,7 +1084,13 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit.html": "45e4944be244aaa143b34f2dce5e8c59d0a432592a8abff502682f8fd534b696",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html": "8794c3e096653047fa015190947d6d35acd4a9e945832c2944bd6de8beec7452",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/help-your-spouse-common-law-partner-work-canada.html": "80abd0c20401edf08f31467a4c1f6cb244fa30536d32e1165a0cfe3b34a36295"
+      }
     },
     "followup_pgwp_short": {
       "type": "follow_up",
@@ -832,7 +1099,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html": "7d99cce1906637e02bb477e5760721f005e8d8d3f8917062daa47834ac98e048",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
+      }
     },
     "followup_funds_spouse": {
       "type": "follow_up",
@@ -889,6 +1161,10 @@
             "additional_family_member_cad": 5559
           }
         ]
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html": "2f6929509ac893f45db3aa0b84cfffaa8d6a109af52782ba4d5a26ae5f1e5a18"
       }
     },
     "followup_biometrics_kids": {
@@ -898,7 +1174,12 @@
       "passes": 0,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://ircc.canada.ca/english/information/fees/fees.asp": "4724f3d24896fb0ca1344b2b8bfa25e034b38a4bf9f459e47487f5b5103a108d",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics.html": "40601fabdab913c22585a2d6a812f60ddeb100ce709450eddfe3d713ea582370",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html": "30ad8e043dbfc3044c235d364a6ae1e2fe884734209de0185d809ee1ac5bb6a5"
+      }
     },
     "followup_funds_child_3turn": {
       "type": "follow_up",
@@ -955,16 +1236,26 @@
             "additional_family_member_cad": 5559
           }
         ]
+      },
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/who-can-apply/federal-skilled-workers.html": "1836a7f7097353d39001cf34279c2b2c936ad9824fefdb961b90fa8a8cd073e1",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html": "2f6929509ac893f45db3aa0b84cfffaa8d6a109af52782ba4d5a26ae5f1e5a18"
       }
     },
     "followup_pgwp_language": {
       "type": "follow_up",
       "critical": false,
-      "passed": true,
-      "passes": 3,
+      "passed": false,
+      "passes": 0,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html": "45a3bfb473dc85a7efa8977bade9b89140c49d8fd024aecf4ae30765d6a6a448",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html": "d34b53dac314b7fbbcebd601b0ed60f32850bc8e59e6a233d80a458f7623323b",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility.html": "98b637445623cce6be7e5b568c3a9bdae04728d4b10d3dae12f60b1a28cd6492"
+      }
     },
     "followup_work_break": {
       "type": "follow_up",
@@ -973,7 +1264,11 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html": "7a7f4f3d6138104e6d578611d7354f5c842434101a56610c3ca9248fe1480c92",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-on-campus.html": "9468a02b0df22a9825208ccc439ba27801dc864b5563e384631506093ea0a74e"
+      }
     },
     "followup_biometrics_validity_3turn": {
       "type": "follow_up",
@@ -982,7 +1277,12 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics.html": "40601fabdab913c22585a2d6a812f60ddeb100ce709450eddfe3d713ea582370",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html": "31f062936127835b5227020d49fc88ae91ee1e903bf1ec7ad63933c8885c4b32",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/apply-visitor-visa.html": "5b32c1fd2b473093f5a9daae8582ff39ec0382fce654f4c95413ac81c06047d8"
+      }
     },
     "language_hindi": {
       "type": "language",
@@ -991,7 +1291,8 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {}
     },
     "language_french": {
       "type": "language",
@@ -1000,7 +1301,8 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {}
     },
     "language_punjabi": {
       "type": "language",
@@ -1009,7 +1311,8 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {}
     },
     "language_spanish": {
       "type": "language",
@@ -1018,7 +1321,8 @@
       "passes": 3,
       "runs": 3,
       "ungrounded": false,
-      "rules_values": {}
+      "rules_values": {},
+      "page_versions": {}
     }
   },
   "history": [
@@ -1045,6 +1349,13 @@
       "baseline": "rebuilt",
       "agent_mode": "on",
       "passed": 63
+    },
+    {
+      "date": "2026-11-29",
+      "baseline": "rebuilt",
+      "agent_mode": "on",
+      "passed": 61,
+      "reason": "12 pages re-ingested 2026-11-28 (no rule, prompt or model change). On today's pages M8.6 off scored 59/68 and M8.6 on 61/68 (+unanswerable_vac, +fake_express_study_pass, no case worse); baseline = M8.6 on. First baseline with page versions (kb de3f617f1606)."
     }
   ]
 }
