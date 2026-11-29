@@ -14,11 +14,20 @@ Policy watch (M7): a background agent that notices when an official page changed
 
 Nothing here edits the rules file or the knowledge base (principle: no auto-edits). A named rule key means "look at
 this figure", not "it is wrong".
+
+Schedules (app/workers/celery_config.py): every page daily (policy-watch), and the priority-1 pages every 6 hours
+(scrape-high-priority-sources). Until 2026-11-29 those scheduled scrapes ingested a changed page directly, with no
+review: on 2026-11-28 twelve pages were replaced that way, in the middle of an evaluation. Now they are sweeps too.
+
+The analysis also names the evaluation cases that read the page (eval_cases, from the eval baseline's page versions):
+after approving, those cases may need their expected answer re-checked (scripts/eval_gate.py).
 """
 
 import difflib
+import json
 import logging
 import re
+from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Set, Tuple
 
 from pydantic import BaseModel, Field
@@ -36,6 +45,7 @@ MAX_DIFF_CHARS = 6000        # of changed lines shown to the model
 MAX_LISTED = 40              # numbers, rule keys and chunks listed in an analysis
 MIN_FOREIGN_RULE_VALUE = 1000  # a rule from another page is named only for a distinctive figure, not "24" or "7"
 _NUMBER = re.compile(r"(?<![\w.])\$?\d[\d,]*(?:\.\d+)?")
+EVAL_BASELINE = Path(__file__).resolve().parents[2] / "tests" / "data" / "rag_eval_baseline.json"
 
 
 class ChangeSummary(BaseModel):
@@ -125,6 +135,17 @@ def affected_rules(url: str, removed_numbers: Set[str], rules: Optional[Dict[str
     return hits[:MAX_LISTED]
 
 
+def eval_cases_reading(url: str, baseline_file: Path = EVAL_BASELINE) -> List[str]:
+    """The evaluation cases whose answers read this page in the baseline run ([] when there is no baseline, as in a
+    deployment without the tests folder)."""
+    try:
+        cases = json.loads(baseline_file.read_text(encoding="utf-8")).get("cases", {})
+    except (OSError, ValueError):
+        return []
+    page = url.split("#", 1)[0].rstrip("/")
+    return sorted(case_id for case_id, case in cases.items() if page in (case.get("page_versions") or {}))[:MAX_LISTED]
+
+
 async def affected_chunks(db: AsyncSession, document_id: Optional[int], removed: List[str]) -> List[int]:
     """Indexes of the stored version's chunks that contain a removed line: what answers quote from today."""
     if document_id is None or not removed:
@@ -187,6 +208,7 @@ async def analyse(db: AsyncSession, item: FetchedPageReview, use_model: bool = T
         "numbers_removed": sorted(gone)[:MAX_LISTED], "numbers_added": sorted(new)[:MAX_LISTED],
         "rules": affected_rules(item.url, gone),
         "chunks": await affected_chunks(db, stored.id if stored else None, removed),
+        "eval_cases": eval_cases_reading(item.url),
         "summary": summary.summary if summary else code_summary(removed, added, gone, new),
         "summary_by": "model" if summary else "code",
         "kind": summary.kind if summary else ("figures" if gone or new else "other"),
@@ -205,7 +227,9 @@ async def notify_admins(db: AsyncSession, item: FetchedPageReview, analysis: Dic
 
     admins = (await db.execute(select(User.id).where(User.is_admin == True, User.is_active == True))).scalars().all()  # noqa: E712
     rules = ", ".join(rule["key"] for rule in analysis["rules"][:5])
-    message = analysis["summary"] + (f" Rules to check: {rules}." if rules else "")
+    cases = analysis.get("eval_cases") or []
+    message = (analysis["summary"] + (f" Rules to check: {rules}." if rules else "")
+               + (f" {len(cases)} evaluation case(s) read this page." if cases else ""))
     for admin_id in admins:
         db.add(Notification(user_id=admin_id, title=f"Official page changed: {(item.title or item.url)[:200]}",
                             message=message[:2000], notification_type="system", related_url="/admin"))
@@ -215,16 +239,24 @@ async def notify_admins(db: AsyncSession, item: FetchedPageReview, analysis: Dic
 
 # ---------------------------------------------------------------- the sweep
 
-async def sweep(db: AsyncSession, limit: Optional[int] = None, use_model: bool = True) -> Dict[str, Any]:
-    """Fetch every active registry page, then analyse each pending review item that has no analysis yet."""
+async def sweep(db: AsyncSession, limit: Optional[int] = None, use_model: bool = True,
+                min_priority: Optional[int] = None, max_priority: Optional[int] = None) -> Dict[str, Any]:
+    """Fetch every active registry page (or those of one priority tier), then analyse each pending review item that
+    has no analysis yet. An active source outside the registry can't be fetched live: it is listed, not checked."""
     from app.services import live_fetch
     from app.services.source_registry import load_registry
 
     registry_urls = set(load_registry().by_url())
-    sources = (await db.execute(select(Source).where(Source.is_active == True)  # noqa: E712
-                                .order_by(Source.id))).scalars().all()
+    query = select(Source).where(Source.is_active == True)  # noqa: E712
+    if min_priority is not None:
+        query = query.where(Source.priority >= min_priority)
+    if max_priority is not None:
+        query = query.where(Source.priority <= max_priority)
+    sources = (await db.execute(query.order_by(Source.id))).scalars().all()
     pages = [source for source in sources if source.url in registry_urls][:limit]
-    report: Dict[str, Any] = {"pages": len(pages), "fetched": 0, "failed": [], "analysed": []}
+    report: Dict[str, Any] = {"pages": len(pages), "fetched": 0, "failed": [], "analysed": [],
+                              "not_in_registry": [source.url for source in sources if source.url not in registry_urls],
+                              "priority": [min_priority, max_priority]}
     for source in pages:
         try:
             await live_fetch.fetch(source.url, origin=ORIGIN)

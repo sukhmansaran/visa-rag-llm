@@ -31,6 +31,7 @@ interface ChangeAnalysis {
     numbers_added: string[];
     rules: { key: string; value: string; sourced_from_this_page: boolean }[];
     chunks: number[];
+    eval_cases?: string[];
     summary: string;
     summary_by: "model" | "code";
     kind: string;
@@ -327,6 +328,14 @@ function AnalysisPanel({ analysis }: { analysis: ChangeAnalysis }) {
                 <div className="md:col-span-2">
                     <dt className="font-bold">Stored passages that contain removed text</dt>
                     <dd>{analysis.chunks.length ? `${analysis.chunks.length} (passage numbers ${analysis.chunks.join(", ")})` : "None"}</dd>
+                </div>
+                <div className="md:col-span-2">
+                    <dt className="font-bold">Evaluation cases that read this page</dt>
+                    <dd>
+                        {analysis.eval_cases && analysis.eval_cases.length
+                            ? <>{analysis.eval_cases.map((id, i) => <span key={id}>{i > 0 && ", "}<code>{id}</code></span>)}. After approving, run the eval gate: a case that fails on the new text may need its expected answer re-checked.</>
+                            : "None"}
+                    </dd>
                 </div>
             </dl>
             <p className="text-xs text-muted">

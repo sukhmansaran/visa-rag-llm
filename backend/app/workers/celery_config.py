@@ -7,24 +7,14 @@ from celery.schedules import crontab
 
 # Celery Beat Schedule
 beat_schedule = {
-    # Scrape high-priority sources every 6 hours
+    # Priority-1 pages every 6 hours: a policy-watch sweep (changed pages wait for review; nothing is ingested).
+    # The medium and low tiers had their own scrapes, which ingested with no review; the daily policy-watch sweep
+    # below covers every page, so they are no longer scheduled (2026-11-29).
     'scrape-high-priority-sources': {
         'task': 'app.workers.periodic_tasks.scrape_high_priority_sources_task',
         'schedule': crontab(minute=0, hour='*/6'),  # Every 6 hours
     },
-    
-    # Scrape medium-priority sources daily
-    'scrape-medium-priority-sources': {
-        'task': 'app.workers.periodic_tasks.scrape_medium_priority_sources_task',
-        'schedule': crontab(minute=0, hour=2),  # Daily at 2 AM
-    },
-    
-    # Scrape low-priority sources weekly
-    'scrape-low-priority-sources': {
-        'task': 'app.workers.periodic_tasks.scrape_low_priority_sources_task',
-        'schedule': crontab(minute=0, hour=3, day_of_week=0),  # Sunday at 3 AM
-    },
-    
+
     # Policy watch (M7): fetch every registry page daily; a changed page waits in the review queue with an
     # analysis. Replaces the schedule of detect_changes_all_sources_task, which stored unreviewed page versions
     # and sent users a free-text model summary of them (the task still exists, unscheduled).

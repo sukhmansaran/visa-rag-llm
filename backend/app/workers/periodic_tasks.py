@@ -9,92 +9,40 @@ from app.workers.celery_app import celery_app
 from app.workers.async_runner import run_async
 from app.core.database import AsyncSessionLocal
 from app.models.source import Source
-from app.workers.tasks import ingest_source_task, detect_changes_task
+from app.workers.tasks import detect_changes_task
+
+
+def _sweep_tier(min_priority, max_priority):
+    """A policy-watch sweep of one priority tier: changed pages wait in the review queue with an analysis; nothing is
+    ingested. Until 2026-11-29 these tasks queued ingest_source_task for every page, which replaced a changed page's
+    text with no review (twelve pages on 2026-11-28, in the middle of an evaluation)."""
+    from app.services import policy_watch
+
+    async def run():
+        async with AsyncSessionLocal() as db:
+            report = await policy_watch.sweep(db, min_priority=min_priority, max_priority=max_priority)
+        report["timestamp"] = datetime.utcnow().isoformat()
+        return report
+
+    return run_async(run())
 
 
 @celery_app.task
 def scrape_high_priority_sources_task():
-    """Scrape high-priority sources (priority 1)."""
-    
-    async def run():
-        async with AsyncSessionLocal() as db:
-            result = await db.execute(
-                select(Source)
-                .where(Source.is_active == True)
-                .where(Source.priority == 1)
-            )
-            sources = result.scalars().all()
-            
-            count = 0
-            for source in sources:
-                # Queue ingestion task
-                ingest_source_task.delay(source.id)
-                count += 1
-            
-            return {
-                "status": "queued",
-                "sources_queued": count,
-                "priority": 1,
-                "timestamp": datetime.utcnow().isoformat()
-            }
-    
-    return run_async(run())
+    """Priority-1 pages, every 6 hours: a review sweep (see _sweep_tier)."""
+    return _sweep_tier(1, 1)
 
 
 @celery_app.task
 def scrape_medium_priority_sources_task():
-    """Scrape medium-priority sources (priority 2)."""
-    
-    async def run():
-        async with AsyncSessionLocal() as db:
-            result = await db.execute(
-                select(Source)
-                .where(Source.is_active == True)
-                .where(Source.priority == 2)
-            )
-            sources = result.scalars().all()
-            
-            count = 0
-            for source in sources:
-                ingest_source_task.delay(source.id)
-                count += 1
-            
-            return {
-                "status": "queued",
-                "sources_queued": count,
-                "priority": 2,
-                "timestamp": datetime.utcnow().isoformat()
-            }
-    
-    return run_async(run())
+    """Priority-2 pages: a review sweep. Not scheduled; the daily policy-watch sweep covers every page."""
+    return _sweep_tier(2, 2)
 
 
 @celery_app.task
 def scrape_low_priority_sources_task():
-    """Scrape low-priority sources (priority 3+)."""
-    
-    async def run():
-        async with AsyncSessionLocal() as db:
-            result = await db.execute(
-                select(Source)
-                .where(Source.is_active == True)
-                .where(Source.priority >= 3)
-            )
-            sources = result.scalars().all()
-            
-            count = 0
-            for source in sources:
-                ingest_source_task.delay(source.id)
-                count += 1
-            
-            return {
-                "status": "queued",
-                "sources_queued": count,
-                "priority": "3+",
-                "timestamp": datetime.utcnow().isoformat()
-            }
-    
-    return run_async(run())
+    """Priority 3 and lower: a review sweep. Not scheduled; the daily policy-watch sweep covers every page."""
+    return _sweep_tier(3, None)
 
 
 @celery_app.task
