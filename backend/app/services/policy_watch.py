@@ -7,8 +7,9 @@ Policy watch (M7): a background agent that notices when an official page changed
   analyse  (M7.2) analyse(): for a pending item, code works out what changed: the lines and numbers removed and
            added, the ircc_rules.yaml keys whose value was on the stored page and is no longer on the new one, and the
            stored chunks that hold removed text. The model writes one or two sentences on the change
-           (prompt policy_change); code keeps them only if every number in them is in the diff, otherwise a summary
-           written by code is used.
+           (prompt policy_change); code keeps them only if every number in them is in the diff and they don't
+           describe additions when lines were only removed (or removals when lines were only added); otherwise a
+           summary written by code is used.
   review   (M7.3) the analysis is saved on the review item and shown to the admin, who approves or rejects as for
            any fetched page; administrators get a notification.
 
@@ -187,7 +188,29 @@ async def model_summary(page: str, removed: List[str], added: List[str]) -> Opti
     if invented:
         logger.info("[POLICY WATCH] summary dropped: numbers not in the diff: %s", sorted(invented))
         return None
+    wrong_direction = direction_problem(result.summary, removed, added)
+    if wrong_direction:
+        logger.info("[POLICY WATCH] summary dropped: %s", wrong_direction)
+        return None
     return result
+
+
+# A summary must not describe a change the diff doesn't have. 2026-11-29: five cookie-banner lines were removed from the
+# McGill page and nothing was added; the model wrote "updated with new types of cookies ... replacing the previous
+# categories". The number check can't see that (no numbers), so code checks the direction of the change.
+_CLAIMS_ADDED = re.compile(r"\b(add(s|ed|ing|ition)?|new(ly)?|introduc\w*|replac\w*|updated with|now (includes?|lists?|"
+                           r"says|states|requires)|changed (from|to)|instead of)\b", re.I)
+_CLAIMS_REMOVED = re.compile(r"\b(remov\w*|delet\w*|dropp\w*|no longer|withdrawn|eliminat\w*|replac\w*|"
+                             r"changed (from|to)|instead of)\b", re.I)
+
+
+def direction_problem(summary: str, removed: List[str], added: List[str]) -> str:
+    """Why the summary misdescribes a change that only removes (or only adds) lines; '' when it doesn't."""
+    if removed and not added and _CLAIMS_ADDED.search(summary):
+        return f"the diff only removes lines, the summary says \"{_CLAIMS_ADDED.search(summary).group(0)}\""
+    if added and not removed and _CLAIMS_REMOVED.search(summary):
+        return f"the diff only adds lines, the summary says \"{_CLAIMS_REMOVED.search(summary).group(0)}\""
+    return ""
 
 
 # ---------------------------------------------------------------- analyse one review item
