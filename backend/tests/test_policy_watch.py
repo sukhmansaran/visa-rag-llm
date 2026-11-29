@@ -252,3 +252,22 @@ async def test_the_admin_sees_the_analysis_with_the_item(client, db_session, pag
     assert listed["origin"] == "policy_watch" and listed["analysed"] is True and "analysis" not in listed
     shown = (await client.get(f"/api/v1/admin/review-queue/{item.id}", headers=headers)).json()
     assert shown["analysis"]["rules"][0]["key"] == "proof_of_funds.schedules[0].rates_by_family_size.1"
+
+
+@pytest.mark.asyncio
+async def test_a_tier_sweep_checks_only_its_priority_and_ingests_nothing(db_session, pages, store, web):
+    """The 6-hourly scheduled scrape is now a sweep of the priority-1 pages (2026-11-29): it queues a changed page for
+    review and leaves the stored text alone, as the daily sweep does."""
+    pages["funds"].priority, pages["other"].priority = 1, 2
+    await db_session.commit()
+    before = store.collection.get(where={"source_id": pages["funds"].id}, include=["documents"])["documents"]
+
+    report = await policy_watch.sweep(db_session, min_priority=1, max_priority=1, use_model=False)
+
+    assert report["pages"] == 1 and report["fetched"] == 1 and report["priority"] == [1, 1]
+    fetched = {str(r.url) for r in web["requests"] if r.url.path != "/robots.txt"}
+    assert fetched == {FUNDS_PAGE}                                   # the priority-2 page was not fetched
+    [item] = await items(db_session)
+    assert item.url == FUNDS_PAGE and item.status == "pending" and "eval_cases" in item.analysis
+    after = store.collection.get(where={"source_id": pages["funds"].id}, include=["documents"])["documents"]
+    assert after == before                                           # nothing ingested

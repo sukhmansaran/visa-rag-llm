@@ -75,9 +75,10 @@ After the model writes a fast-path answer, code checks it. In the chat, the text
 **Optional agent loop** (`AGENT_LOOP=True`, off by default): on the verified path the model chooses what to look up next and when to answer, and it may ask the user one clarifying question. Code checks each choice. See [Background workers](#4-background-workers) for what it can look up.
 
 ### 5. 👀 Policy watch: official pages change, the owner decides
-- Every day at 04:00, each active page in the registry is fetched again (main text only) and compared with the stored copy.
-- A changed page goes to a review queue with an analysis worked out by code: the lines and numbers removed and added, the rules in `ircc_rules.yaml` whose value is no longer on the page, and the stored passages that hold removed text. The model adds a one- or two-sentence summary, kept only if every number in it is in the change; otherwise code writes the summary.
+- Every day at 04:00 UTC, each active page in the registry is fetched again (main text only) and compared with the stored copy; the priority-1 pages are also checked every 6 hours. No scheduled task stores a page: every change goes through review.
+- A changed page goes to a review queue with an analysis worked out by code: the lines and numbers removed and added, the rules in `ircc_rules.yaml` whose value is no longer on the page, the stored passages that hold removed text, and the evaluation cases that read the page. The model adds a one- or two-sentence summary, kept only if every number in it is in the change; otherwise code writes the summary.
 - On the admin page an administrator approves or rejects each item. Approving backs up the database and ChromaDB first, then stores exactly the text that was reviewed. Nothing enters the knowledge base or the rules file without that approval.
+- While an evaluation runs, the knowledge base is frozen: approvals wait, so every case runs on the same pages. Each evaluation records the version of every page it read, and the regression gate compares a case that fails on a changed page with the main branch's code on the same pages, to tell a worse answer from a page that now says something else.
 
 ### 6. 🧱 Guardrails on both sides of the model
 All three live in [`services/guardrails/`](backend/app/services/guardrails/):
