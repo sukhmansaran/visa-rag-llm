@@ -40,7 +40,7 @@ sys.path.insert(0, str(BACKEND))
 
 from app.core.config import settings  # noqa: E402
 from app.core.database import engine  # noqa: E402
-from app.services import prompt_registry  # noqa: E402
+from app.services import kb_freeze, prompt_registry  # noqa: E402
 from app.services import rag_pipeline as rag_module  # noqa: E402
 from app.services.cache_service import intent_cache  # noqa: E402
 from app.services.llm import llm_service  # noqa: E402
@@ -367,11 +367,24 @@ async def main(argv=None) -> List[dict]:
     system_prompt = Path(args.system_prompt_file).read_text(encoding="utf-8") if args.system_prompt_file else None
 
     cases = select_cases(args)
+    # No page is ingested while this runs (kb_freeze): a re-scrape mid-run made a full run meaningless (2026-11-28)
+    async with kb_freeze.hold("eval_rag") as frozen:
+        if not frozen:
+            print("WARNING: could not freeze the knowledge base (Redis unavailable); a page ingested during this "
+                  "run would mix old and new text", flush=True)
+        reports = await _run_models(args, cases, system_prompt, frozen)
+    await llm_service.close()
+    await engine.dispose()
+    return reports
+
+
+async def _run_models(args, cases: list, system_prompt: Optional[str], frozen: bool) -> List[dict]:
     reports = []
     for model in args.models.split(","):
         mode = _mode_name(args.baseline, args.stream)
         print(f"\n=== {model} ({mode}) - {len(cases)} cases x {args.runs} run(s) ===", flush=True)
         report = await run_model(model.strip(), cases, args.baseline, args.stream, args.runs, system_prompt)
+        report["summary"]["kb_frozen"] = frozen
         if args.out:
             path = Path(args.out)
         else:
@@ -381,8 +394,6 @@ async def main(argv=None) -> List[dict]:
         print("SUMMARY", json.dumps(report["summary"]), flush=True)
         print(f"saved {path}", flush=True)
         reports.append(report)
-    await llm_service.close()
-    await engine.dispose()
     return reports
 
 
