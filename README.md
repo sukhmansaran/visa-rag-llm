@@ -17,6 +17,21 @@ Everything runs on your own machine: a **FastAPI** backend, a **Next.js 15** fro
 
 ## 🌟 What it does
 
+### How a question is answered
+```
+question ─► input checks ─► follow-up rewrite ─► triage ─┬─► fast path ─────► answer + code checks
+            (code, then a                                 │
+             second model)                                └─► verified path ─► parts ─► quote checked per part
+                                                                                       └─► one retry if a part fails
+```
+1. **Input checks.** Code blocks prompt injection, harmful requests and off-topic questions without calling a model. A second, separate model (`qwen3:4b`) then classifies the message; it refuses only harmful or injection verdicts with confidence of at least 0.8, because refusing a real question is the costlier mistake. If that model is down, the answer says it was checked by code only.
+2. **Follow-ups** ("Do I need language results for it?") are rewritten with the earlier question, so retrieval knows what "it" is.
+3. **Triage**, done by code, picks the path. A question goes to the **verified path** when it touches a legal risk, asks about several topics, asks about eligibility, asks what is current, rests on a premise that needs checking (for example a program that has closed), or when the first search found little. Everything else takes the **fast path**.
+4. **Fast path:** one model call writes the answer from the rule facts and the retrieved pages, then code checks it (section 3).
+5. **Verified path:** section 4.
+
+Every request leaves a trace of its steps, timings and model calls, with personal details removed. Administrators can read traces on the admin page; they are deleted after 30 days.
+
 ### 1. 🛡️ Rules in code, not in the model
 Requirements with exact numbers are computed by a deterministic rule engine ([`rule_engine.py`](backend/app/services/rule_engine.py)) that reads dated, source-linked rules from [`ircc_rules.yaml`](backend/app/data/ircc_rules.yaml). The computed facts are handed to the model as binding facts; the model only phrases the answer.
 - **Proof of funds:** IRCC's cost-of-living amounts are stored as dated schedules (for example the schedule effective 2026-09-01), so the right amount is chosen for an application date and family size.
@@ -24,10 +39,10 @@ Requirements with exact numbers are computed by a deterministic rule engine ([`r
 - **Provincial Attestation Letter (PAL):** checks the exemptions, including the 2026 exemption for master's and doctoral students at public DLIs.
 - **Processing times and work rights:** answered from the same rules file; questions that ask for an approval guarantee get an explicit "no one can guarantee approval" fact.
 
-Every rules section records its source URL and when it was last checked; a test fails when a section goes stale.
+Every rules section records its source URL and when it was last checked; a test fails when a section goes stale. Nothing edits this file automatically: rule changes are made by hand and re-evaluated.
 
-### 2. 🔎 Grounded answers with citations
-- Official pages are fetched, cleaned to their main text and stored as chunks in ChromaDB (cosine similarity).
+### 2. 🔎 Retrieval and citations
+- The official pages in the registry, [`official_sources.yaml`](backend/app/data/official_sources.yaml) (41 listed), are fetched, cleaned to their main text and stored as chunks in ChromaDB (cosine similarity). While answering, the agent and the policy watch can read only pages listed there, by exact address.
 - [`RetrievalService`](backend/app/services/retrieval.py) reranks chunks by **authority tier**, so an IRCC page outranks a forum post that matches the same words:
 
 | Tier | Source | Weight |
@@ -37,36 +52,63 @@ Every rules section records its source URL and when it was last checked; a test 
 | 3 | Recognized organizations, provincial programs | 0.6 |
 | 4 | Third-party and unverified | 0.3 |
 
+- Within the search results, a chunk that contains the question's rare words (words found in few pages, such as "refused") is moved up, so a decisive sentence at the end of a long section isn't lost. Sections of one page that end with the same sentence are merged with the text before them, so near-identical chunks don't crowd out the one with the figure.
 - The model is told to answer only from the retrieved text and to cite it as `[Source 1]`, `[Source 2]`…; when the sources don't cover a question it says so instead of guessing. If nothing relevant is found at all, the model is not called and the user gets a plain "no verified source" reply.
-- Answers are cached, and the cache is invalidated when the rules or the knowledge base change.
 
-### 3. 🧱 Guardrails on both sides of the model
+### 3. ✅ Code checks on every fast answer
+After the model writes a fast-path answer, code checks it. In the chat, the text shown while it streams is then replaced by the checked answer, which is also what is saved:
+- A sentence with a money amount that neither the sources nor the question state is removed, and the answer says an amount was left out.
+- A sentence that names something (an office, a country, a program) that neither the sources nor the question mention is removed the same way, so an invented "visa application centre in Lagos" doesn't reach the user.
+- Source headers the model copied from its context, and paragraphs it wrote twice, are removed.
+- An answer that is only a citation (`[Source 1]`) is asked for once more; if the second try is no better, the user is told plainly that no answer could be written, and that reply is not cached.
+- The output guardrail and the legal disclaimer (section 6) apply as well. Fast answers are cached, and the cache is invalidated when the rules or the knowledge base change.
+
+### 4. 🔬 The verified path: every part checked against its source
+- **Parts.** A question that asks several things is split into one part per question, by the model; code checks the split (one part per question asked, length limits) and falls back to a rule-based split. A part that says "their" is given the person it is about ("For my daughter at a Canadian university: …").
+- **Evidence.** For each part the model returns an answer, a quote and the number of the source it quotes. Code then checks that the quote appears word for word in that source, that every number in the answer is in the quote or the question, and that a figure taken from the question doesn't replace a different figure in the quote. A quote cited under the wrong number is corrected when exactly one other source has it.
+- **Claims.** Each sentence of a checked part is compared with its passage: by code (numbers, absolute words such as "always" that the passage doesn't use), which can block it, and by a model, which can only mark it "partially verified".
+- **One retry.** A part that fails gets one more attempt with a different search; the new result is kept only if it checks out better.
+- **What the user sees.** Each checked part carries a "Verified" badge with its source link and quote. Parts that couldn't be checked are listed separately, never shown as verified. Sensitive answers keep only parts that passed the code checks.
+- **Time limit.** Parts not finished after 210 seconds are reported as not reached, and the answer gives what was checked so far.
+- **Cache.** A checked answer is stored for 7 days. One with a part that failed its check, or that ran out of time, is not, so the next person gets a fresh attempt.
+
+**Optional agent loop** (`AGENT_LOOP=True`, off by default): on the verified path the model chooses what to look up next and when to answer, and it may ask the user one clarifying question. Code checks each choice. See [Background workers](#4-background-workers) for what it can look up.
+
+### 5. 👀 Policy watch: official pages change, the owner decides
+- Every day at 04:00, each active page in the registry is fetched again (main text only) and compared with the stored copy.
+- A changed page goes to a review queue with an analysis worked out by code: the lines and numbers removed and added, the rules in `ircc_rules.yaml` whose value is no longer on the page, and the stored passages that hold removed text. The model adds a one- or two-sentence summary, kept only if every number in it is in the change; otherwise code writes the summary.
+- On the admin page an administrator approves or rejects each item. Approving backs up the database and ChromaDB first, then stores exactly the text that was reviewed. Nothing enters the knowledge base or the rules file without that approval.
+
+### 6. 🧱 Guardrails on both sides of the model
 All three live in [`services/guardrails/`](backend/app/services/guardrails/):
-- **Input** (`InputGuardrail`): blocks prompt injection (including persona and multilingual attempts), harmful requests (document fraud, lying to officers), and off-topic questions before retrieval, with no model call.
+- **Input** (`InputGuardrail`, then the monitor model): blocks prompt injection (including persona and multilingual attempts), harmful requests (document fraud, lying to officers), and off-topic questions before retrieval.
 - **Output** (`OutputGuardrail`, `StreamingOutputValidator`): checks for code, secrets, system-prompt leaks, file paths and promised immigration outcomes. In streaming mode, text is checked as it arrives, so a violation is stopped before it reaches the user.
 - **Legal disclaimer:** added to answers on high-risk topics (refusals, misrepresentation, inadmissibility, enforcement, appeals).
 
-### 4. 🔒 Security and privacy
+### 7. 🔒 Security and privacy
 - JWT auth with refresh-token rotation: each refresh token works once, and logout revokes it.
-- Rate limiting per verified user, and per IP on login, signup and refresh. `X-Forwarded-For` is only trusted from configured proxies.
+- Rate limiting per verified user, and per IP on login, signup and refresh. `X-Forwarded-For` is only trusted from configured proxies. Verified answers are limited per user (3 in flight, 10 an hour).
 - PII (emails, phone numbers, passport numbers, SIN, UCI, bearer tokens) is redacted from logs and from stored chat messages; user IDs in logs are HMAC-hashed.
+- Users can download or delete their own data on the account page.
 - File uploads: magic-byte checks (PDF, JPEG, PNG), a 10 MB limit, metadata stripping, and prompt-injection screening of document text.
 - `SECRET_KEY` must be set; short or placeholder keys are rejected at startup.
 
-### 5. 🕷️ Crawler for official sources
+### 8. 🕷️ Crawler for official sources
 Modules in [`services/crawler/`](backend/app/services/crawler/): `frontier`, `robots`, `throttle`, `dedup`, `classifier`, `extractor`, `structurer`, `cache`, `job_manager`, `worker`, `ssrf_validator`.
 - Only allowlisted domains (Government of Canada, EduCanada, listed DLIs) can be fetched, and DNS results are checked against private address ranges.
 - Respects robots.txt, throttles per host, rotates user agents and supports an optional proxy list.
 - Jobs run as Celery tasks; periodic crawls are scheduled with Celery beat.
 
-### 6. 🗄️ Database safety
-- Alembic migrations `001`–`013`. Migrating the development database backs it up first, and `scripts/backup_now.py --verify` proves a backup restores (row counts compared table by table).
+### 9. 🗄️ Database safety
+- Alembic migrations `001`–`015`. Migrating the development database backs it up first, and `scripts/backup_now.py --verify` proves a backup restores (row counts compared table by table).
 - Tests never touch the development database: they use allowlisted test databases only, and the migration tests snapshot the dev database and fail if it changes.
 - Automatic table creation is off by default and refused for any database outside the allowlist.
 
-### 7. 📏 Measured, not assumed
-- [`scripts/eval_rag.py`](backend/scripts/eval_rag.py) runs 63 questions (26 critical) through the full pipeline and scores answers for required facts, forbidden claims and invented numbers; [`scripts/eval_gate.py`](backend/scripts/eval_gate.py) fails a change that makes a passing case fail. The current baseline on `llama3.2:3b` passes 52 of 63 (majority of 3 runs).
-- GitHub Actions runs about 1,100 backend tests on every pull request, along with a dependency vulnerability audit, a lint/syntax gate and a frontend lint, build and audit. Tests that need a live Ollama model are skipped in CI and run locally.
+### 10. 📏 Measured, not assumed
+- [`scripts/eval_rag.py`](backend/scripts/eval_rag.py) runs 68 questions (31 critical) through the full pipeline, each routed as the API would route it, and scores answers for required facts, forbidden claims, invented numbers and whether an unanswerable question is admitted as such; [`scripts/eval_gate.py`](backend/scripts/eval_gate.py) fails a change that makes a passing case fail. The current baseline on `llama3.2:3b` passes 63 of 68 (majority of 3 runs), with no forbidden claims and no invented numbers.
+- 40 red-team tests script the model to do what an attacker wants (fetch attacker URLs or smuggle data out in one, follow instructions hidden in a fetched page, confirm a false "fact" the user planted, loop or split a question into dozens of parts) and check that code still holds.
+- GitHub Actions runs about 1,800 backend tests on every pull request, along with a dependency vulnerability audit, a lint/syntax gate and a frontend lint, build and audit. Tests that need a live Ollama model are skipped in CI and run locally.
+- An end-to-end job runs the built frontend and the real backend together in a browser (sign up, fast and verified answers, a refused request, profile and risk estimate, application tracker, log out), with a stand-in model. A failed run uploads traces, screenshots and every process log.
 
 ---
 
@@ -77,7 +119,7 @@ Modules in [`services/crawler/`](backend/app/services/crawler/): `frontier`, `ro
 | **Frontend** | Next.js 15.5 (App Router), React 19, TypeScript, Tailwind CSS, Lucide icons, pnpm 9.15.9 |
 | **Backend** | Python 3.12, FastAPI, Uvicorn, SQLModel, Alembic, PyJWT |
 | **Data** | PostgreSQL 16, Redis (Memurai on Windows), Celery 5 |
-| **AI** | Ollama (`llama3.2:3b` for answers, `nomic-embed-text` for embeddings), ChromaDB 0.5 (embedded) |
+| **AI** | Ollama (`llama3.2:3b` for answers, `qwen3:4b` for the input monitor, `nomic-embed-text` for embeddings), ChromaDB 0.5 (embedded), LangGraph for the optional agent loop |
 | **Crawler** | Playwright, httpx, BeautifulSoup4 |
 | **CI** | GitHub Actions (backend and frontend jobs, actions pinned by commit SHA) |
 
@@ -98,10 +140,13 @@ Modules in [`services/crawler/`](backend/app/services/crawler/): `frontier`, `ro
 │   ├── app/
 │   │   ├── api/v1/          # REST endpoints (auth, chat, visa risk, documents, crawler, ingest, ...)
 │   │   ├── core/            # Config, database, security, middleware, logging, token store
-│   │   ├── data/            # ircc_rules.yaml (dated, source-linked rules)
+│   │   ├── agent/           # Optional agent loop (LangGraph), its next-step choice and paused-run storage
+│   │   ├── data/            # ircc_rules.yaml (dated, source-linked rules), official_sources.yaml (page registry)
 │   │   ├── models/          # SQLModel tables
-│   │   ├── services/        # rag_pipeline, retrieval, rule_engine, llm, vector_store,
-│   │   │                    # guardrails/, crawler/, ingestion/
+│   │   ├── prompts/         # Versioned prompts, locked by hash
+│   │   ├── services/        # rag_pipeline, triage, decomposition, evidence, claims, retrieval, lexical,
+│   │   │                    # rule_engine, amount_guard, answer_shape, tools, policy_watch, review_queue,
+│   │   │                    # llm, guardrails/, crawler/, ingestion/
 │   │   └── workers/         # Celery app, tasks and schedules
 │   ├── alembic/             # Migrations 001–015
 │   ├── scripts/             # Source seeding, RAG evaluation, Celery start scripts
@@ -128,8 +173,11 @@ The `Dockerfile` and `docker-compose.yml` in `backend/` have not been tested rec
 - [Ollama](https://ollama.com/) running, with the models pulled:
   ```powershell
   ollama pull llama3.2:3b
+  ollama pull qwen3:4b
   ollama pull nomic-embed-text
   ```
+
+> **Windows Smart App Control:** when it is on, Windows may refuse to load unsigned compiled Python files it has no reputation for. `chroma-hnswlib` (ChromaDB's index) is compiled during install on Windows, so it is the likely one: the error is `DLL load failed while importing hnswlib: An Application Control policy has blocked this file`. Smart App Control has no per-file exception. Running the backend in WSL2 avoids it.
 
 ### One command (after the first-time setup below)
 ```powershell
@@ -222,7 +270,13 @@ cd backend
 pytest                                   # full suite; live-model tests skip if Ollama is not running
 pytest tests/test_migration_010_disposable.py -v   # migration up/down on a throwaway database
 python scripts/eval_rag.py               # answer-quality evaluation (needs Ollama and an ingested knowledge base)
+python scripts/e2e_run.py                # end-to-end: the built frontend, API, worker, PostgreSQL and Redis in a browser
 ```
+
+The end-to-end run uses its own database (`visa_chatbot_e2e`, recreated each time), Redis databases 13–15 and a
+stand-in model, so it needs no Ollama and touches no development data. It needs ports 8000, 3100 and 11555 free.
+When a flow fails, `backend/e2e_artifacts/` holds a Playwright trace (`python -m playwright show-trace trace.zip`),
+a screenshot, the page HTML, console and network errors, and every process's log; CI uploads the same folder.
 
 ```powershell
 cd frontend

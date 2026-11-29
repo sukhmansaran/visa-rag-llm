@@ -57,6 +57,12 @@ def test_an_answer_that_was_only_the_amount_becomes_the_note():
     assert removed == 1 and text == amount_guard.NOTE.format(what="that amount", it="it")
 
 
+def test_a_kept_sentence_keeps_the_citation_written_after_its_full_stop():
+    text, removed = amount_guard.check("The fee table lists the program. [Source 1] The fee is $1,225. [Source 1]",
+                                       FEE_TABLE)
+    assert removed == 1 and text.startswith("The fee table lists the program. [Source 1]")
+
+
 def test_label():
     assert describe({"name": "amount_guard", "removed": 2}) == "Left out 2 amounts the official sources don't state"
     assert describe({"name": "amount_guard", "removed": 0}) is None

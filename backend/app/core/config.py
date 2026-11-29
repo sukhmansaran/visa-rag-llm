@@ -155,6 +155,9 @@ class Settings(BaseSettings):
     # A fast-path answer loses copied source-header lines; one that is then empty ("[Source 1]") is asked for once
     # more, then replaced by an honest "couldn't write an answer" (app/services/answer_shape.py)
     ANSWER_SHAPE_GUARD: bool = True
+    # A fast-path answer loses any sentence naming something (a capitalized word or acronym) its sources and the
+    # question don't contain: the invented "Nigerian Visa Application Centre (NVAC)" (app/services/name_guard.py)
+    NAME_GUARD: bool = True
     RAG_MULTI_PART_CONTEXT_CHARS: int = 6000  # verified questions with several parts (M2.3): shared between parts
     RAG_MAX_ANSWER_TOKENS: int = 450      # answer length cap (~7 tok/s on CPU -> ~1 min)
     RAG_TEMPERATURE: float = 0.0          # deterministic answers; >0 only adds run-to-run variation
