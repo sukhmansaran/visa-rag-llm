@@ -20,12 +20,12 @@ const LEVELS = [
 ];
 
 interface Details {
-    education_level: string; school_type: string; study_province: string; has_pal: string; pal_exemption: string;
+    education_level: string; school_type: string; study_province: string; has_pal: string; pal_exemption: string; has_loa: string;
     family_members: string; first_year_tuition_cad: string; transport_cad: string; funds_available_cad: string;
     birth_year: string;
 }
 const EMPTY: Details = {
-    education_level: "", school_type: "", study_province: "", has_pal: "", pal_exemption: "", family_members: "1",
+    education_level: "", school_type: "", study_province: "", has_pal: "", pal_exemption: "", has_loa: "", family_members: "1",
     first_year_tuition_cad: "", transport_cad: "", funds_available_cad: "", birth_year: "",
 };
 
@@ -86,6 +86,7 @@ export default function ReadinessPage() {
             setDetails({
                 education_level: level, school_type: text(profile.school_type), study_province: text(profile.study_province),
                 has_pal: profile.has_pal === true ? "yes" : profile.has_pal === false ? "no" : "",
+                has_loa: profile.has_loa === true ? "yes" : profile.has_loa === false ? "no" : "",
                 pal_exemption: text(profile.pal_exemption), family_members: text(profile.family_members) || "1",
                 first_year_tuition_cad: text(profile.first_year_tuition_cad), transport_cad: text(profile.transport_cad),
                 funds_available_cad: text(profile.funds_available_cad), birth_year: text(profile.birth_year),
@@ -120,6 +121,7 @@ export default function ReadinessPage() {
                     school_type: details.school_type || null,
                     study_province: details.study_province || null,
                     has_pal: details.has_pal === "" ? null : details.has_pal === "yes",
+                    has_loa: details.has_loa === "" ? null : details.has_loa === "yes",
                     pal_exemption: details.pal_exemption || null,
                     family_members: number(details.family_members),
                     first_year_tuition_cad: number(details.first_year_tuition_cad),
@@ -217,6 +219,17 @@ export default function ReadinessPage() {
                                     <FieldError name="birth_year" />
                                 </div>
                             </div>
+
+                            {result.items.some(i => i.id === "loa") && (
+                                <div className="sm:w-1/2 sm:pr-2">
+                                    <label htmlFor="r-loa" className={labelClass}>Do you have your letter of acceptance?</label>
+                                    <select id="r-loa" name="has_loa" value={details.has_loa} onChange={set("has_loa")} className={`${field} mt-1.5`}>
+                                        <option value="">Not yet</option>
+                                        <option value="yes">Yes</option>
+                                        <option value="no">No</option>
+                                    </select>
+                                </div>
+                            )}
 
                             <fieldset className="space-y-4">
                                 <legend className="text-sm font-semibold">Money</legend>

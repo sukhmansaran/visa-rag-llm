@@ -95,6 +95,23 @@ def funds(profile: Profile) -> Dict[str, Any]:
     return item
 
 
+def acceptance_letter(profile: Profile) -> Optional[Dict[str, Any]]:
+    """Only when the owner has added a letter_of_acceptance section to ircc_rules.yaml (the system never writes rules).
+    Every statement comes from that section's fields."""
+    rules = _rules("letter_of_acceptance")
+    if not rules or not rules.get("required"):
+        return None
+    title = "Letter of acceptance"
+    source = " from a designated learning institution (DLI)" if rules.get("must_be_from_dli") else ""
+    exemption = (" Not needed if you are the family member of someone whose study or work permit was approved in "
+                 "writing before you come to Canada." if rules.get("exempt_family_member_of_approved_permit_holder")
+                 else "")
+    item = _item("loa", title, TO_DO, f"Needed: a letter of acceptance{source}.{exemption}", "letter_of_acceptance")
+    if profile.has_loa:
+        item.update(status=MET, detail=f"You have your letter of acceptance{source}.")
+    return item
+
+
 def attestation_letter(profile: Profile) -> Dict[str, Any]:
     title = "Provincial attestation letter (PAL)"
     section = "provincial_attestation_letter"
@@ -158,8 +175,9 @@ def officer_judgement() -> Dict[str, Any]:
 
 
 def check(profile: Profile) -> Dict[str, Any]:
-    items: List[Dict[str, Any]] = [funds(profile), attestation_letter(profile), biometrics(profile),
-                                   student_direct_stream(), officer_judgement()]
+    items: List[Dict[str, Any]] = [item for item in (
+        acceptance_letter(profile), funds(profile), attestation_letter(profile), biometrics(profile),
+        student_direct_stream(), officer_judgement()) if item is not None]
     counted = [item["status"] for item in items if item["status"] != INFO]
     return {"items": items,
             "summary": {"met": counted.count(MET), "to_do": counted.count(TO_DO), "to_check": counted.count(TO_CHECK),
@@ -171,4 +189,4 @@ def check(profile: Profile) -> Dict[str, Any]:
 def has_details(profile: Optional[Profile]) -> bool:
     return profile is not None and any(getattr(profile, f) is not None for f in (
         "family_members", "first_year_tuition_cad", "funds_available_cad", "study_province", "school_type",
-        "birth_year", "pal_exemption", "has_pal"))
+        "birth_year", "pal_exemption", "has_pal", "has_loa"))
