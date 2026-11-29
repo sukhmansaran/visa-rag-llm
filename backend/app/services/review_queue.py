@@ -30,6 +30,7 @@ from app.models.document import Document
 from app.models.fetched_page import FetchedPageReview
 from app.models.source import Source
 from app.models.vector_chunk import VectorChunk
+from app.services import kb_freeze
 
 logger = logging.getLogger(__name__)
 
@@ -204,6 +205,10 @@ async def approve(db: AsyncSession, item_id: int, reviewer_id: Optional[int] = N
     source = (await db.execute(select(Source).where(Source.id == item.source_id))).scalar_one_or_none()
     if source is None or not source.is_active:
         raise ReviewError("The page's source is missing or inactive; reject the item instead")
+    frozen = await kb_freeze.current()
+    if frozen:  # checked before the backup too, so a refused approval leaves nothing behind
+        raise ReviewError(f"An evaluation is running ({frozen.get('holder')}, since {frozen.get('since')}); "
+                          "pages can't change until it ends. Approve this item afterwards.", 409)
 
     try:
         dump = await asyncio.to_thread(backup or _backup, f"pre_review_approve_{item.id}")
@@ -216,6 +221,9 @@ async def approve(db: AsyncSession, item_id: int, reviewer_id: Optional[int] = N
         "content_hash": item.content_hash, "scraped_at": item.fetched_at.isoformat()}, db)
     if result.get("status") == "error":  # refused before anything was written
         raise ReviewError(f"Ingestion refused the page: {result.get('reason')}", 422)
+    if result.get("status") == "deferred":  # a freeze that began after the check above; still pending
+        raise ReviewError(f"An evaluation started meanwhile ({result.get('detail')}); approve this item "
+                          "after it ends.", 409)
 
     item = await _item(db, item_id)
     chunks = result.get("chunks_created")

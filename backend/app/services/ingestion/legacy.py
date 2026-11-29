@@ -11,6 +11,7 @@ import app.services.ingestion as ingestion_pkg
 from app.models.source import Source
 from app.models.document import Document
 from app.models.vector_chunk import VectorChunk
+from app.services import kb_freeze
 from app.services.source_registry import looks_like_error_page
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,19 @@ class IngestionService:
         after scraping and by the review queue (M5.5b) with the text an admin approved.
         """
         source_id = source.id
+
+        # No page changes while an evaluation runs (kb_freeze): the next scheduled scrape picks this one up
+        frozen = await kb_freeze.current()
+        if frozen:
+            logger.info("Not ingesting source %s (%s) now: the knowledge base is frozen by %s",
+                        source_id, source.url, frozen.get("holder"))
+            return {
+                'status': 'deferred',
+                'reason': 'kb_frozen',
+                'detail': f"frozen by {frozen.get('holder')} since {frozen.get('since')}",
+                'source_id': source_id,
+                'url': source.url,
+            }
 
         # An error page served with HTTP 200 must never become "official" text (M0.10: the University of
         # Toronto source was stored as "Page not found" and retrieved like any other chunk)
