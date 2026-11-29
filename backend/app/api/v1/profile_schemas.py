@@ -32,6 +32,7 @@ class ProfileResponse(BaseModel):
     study_province: Optional[str] = None
     school_type: Optional[str] = None
     has_pal: Optional[bool] = None
+    has_loa: Optional[bool] = None
     pal_exemption: Optional[str] = None
     birth_year: Optional[int] = None
 
@@ -61,6 +62,7 @@ class ProfileUpdateRequest(BaseModel):
     study_province: Optional[str] = None
     school_type: Optional[Literal["public", "private"]] = None
     has_pal: Optional[bool] = None
+    has_loa: Optional[bool] = None
     pal_exemption: Optional[str] = None
     birth_year: Optional[int] = None
 

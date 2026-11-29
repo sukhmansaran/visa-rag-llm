@@ -45,6 +45,7 @@ class Profile(SQLModel, table=True):
     study_province: Optional[str] = Field(default=None, max_length=2)
     school_type: Optional[str] = Field(default=None, max_length=10)  # public | private
     has_pal: Optional[bool] = Field(default=None)
+    has_loa: Optional[bool] = Field(default=None)                  # migration 019
     pal_exemption: Optional[str] = Field(default=None, max_length=80)
     birth_year: Optional[int] = Field(default=None)
 

@@ -155,3 +155,35 @@ async def test_the_api_saves_the_details_and_checks_them(client, auth_headers):
 @pytest.mark.asyncio
 async def test_the_old_risk_score_is_gone(client, auth_headers):
     assert (await client.get("/api/v1/visa-risk/1", headers=auth_headers)).status_code == 404
+
+
+# ---------------------------------------------------------------- letter of acceptance (only once the owner adds the rule)
+
+LOA_RULE = {"rule_id": "IRCC-LOA", "source_url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/"
+            "study-canada/study-permit/get-documents.html", "last_verified": "2026-11-29", "required": True,
+            "must_be_from_dli": True, "exempt_family_member_of_approved_permit_holder": True}
+
+
+@pytest.fixture
+def with_loa_rule(monkeypatch):
+    monkeypatch.setitem(rule_engine.rules_data, "letter_of_acceptance", LOA_RULE)
+
+
+def test_without_the_owners_rule_there_is_no_letter_of_acceptance_item(monkeypatch):
+    monkeypatch.delitem(rule_engine.rules_data, "letter_of_acceptance", raising=False)
+    assert "loa" not in [i["id"] for i in readiness.check(profile())["items"]]
+
+
+def test_with_the_rule_the_letter_is_to_do_until_the_student_has_it(with_loa_rule):
+    loa = item(readiness.check(profile()), "loa")
+    assert loa["status"] == readiness.TO_DO and loa["source_url"] == LOA_RULE["source_url"]
+    assert "designated learning institution" in loa["detail"] and "family member" in loa["detail"]
+    assert item(readiness.check(profile(has_loa=True)), "loa")["status"] == readiness.MET
+    assert readiness.check(profile())["summary"]["checked"] == 4
+
+
+def test_the_text_follows_the_rules_fields(with_loa_rule, monkeypatch):
+    monkeypatch.setitem(rule_engine.rules_data, "letter_of_acceptance",
+                        {**LOA_RULE, "must_be_from_dli": False, "exempt_family_member_of_approved_permit_holder": False})
+    detail = item(readiness.check(profile()), "loa")["detail"]
+    assert "DLI" not in detail and "family member" not in detail

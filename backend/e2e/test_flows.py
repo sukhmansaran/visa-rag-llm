@@ -132,7 +132,7 @@ def test_profile_leads_to_the_readiness_check_from_the_rules(page: Page):
     expect(funds, "40,000 is less than tuition plus a single person's living costs").to_have_attribute("data-status", "to_do")
     expect(funds).to_contain_text("short")
     expect(items.filter(has_text="Provincial attestation letter"), "a master's at a public school needs none")         .to_have_attribute("data-status", "met")
-    expect(page.get_by_test_id("readiness-summary")).to_contain_text("of 3 met")
+    expect(page.get_by_test_id("readiness-summary")).to_contain_text(re.compile(r"\d of \d met"))   # 4 with an LOA rule
 
 
 def test_saved_profile_opens_with_its_answers(page: Page):
