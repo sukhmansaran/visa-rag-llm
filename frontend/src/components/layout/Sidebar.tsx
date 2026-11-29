@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
     LayoutDashboard,
-    ShieldAlert,
+    ShieldCheck,
     ClipboardList,
     FileEdit,
     MessageSquare,
@@ -21,7 +21,7 @@ import { getUser, isAuthenticated, loadSession, logout } from "@/lib/auth";
 
 const navItems = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { name: "Visa Risk", href: "/visa-risk", icon: ShieldAlert },
+    { name: "Readiness", href: "/readiness", icon: ShieldCheck },
     { name: "Applications", href: "/applications", icon: ClipboardList },
     { name: "SOP Generator", href: "/sop", icon: FileEdit },
     { name: "Ask Pendu", href: "/chat", icon: MessageSquare },

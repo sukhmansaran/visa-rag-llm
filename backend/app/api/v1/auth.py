@@ -10,6 +10,7 @@ from app.core.security import (
     create_refresh_token,
     verify_token,
     get_current_user,
+    session_still_valid,
 )
 from app.core.token_store import refresh_token_store
 from app.models.user import User
@@ -139,6 +140,11 @@ async def refresh_token(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is inactive",
+        )
+    if not session_still_valid(user, payload):  # ended by a password change or "sign out everywhere"
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This session was signed out. Sign in again.",
         )
     
     # Rotate: the presented refresh token can never be used again

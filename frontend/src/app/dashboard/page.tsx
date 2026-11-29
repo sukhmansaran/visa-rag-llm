@@ -2,33 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ClipboardList, MessageSquare, ShieldAlert } from "lucide-react";
+import { ArrowRight, CalendarDays, ClipboardList, MessageSquare, ShieldCheck } from "lucide-react";
 import { getUser, isAuthenticated } from "@/lib/auth";
 import { api, formatDate } from "@/lib/api";
 import { TrackedApplication, nextDeadline, stageOf } from "@/lib/applications";
 import { SignInPrompt } from "@/components/SignInPrompt";
+import { Readiness, STATUS, summaryLine } from "@/lib/readiness";
 
-// Dashboard (M6.4): everything shown is read from the signed-in user's profile, risk assessment and tracker.
+// Dashboard (M6.4): everything shown is read from the signed-in user's profile, readiness check and tracker.
 // A card whose data can't be loaded says so; nothing is filled in with sample values.
-
-interface Risk {
-    overall_risk: string;
-    score: number; // 0-100, higher is a stronger profile
-    top_concern?: string | null;
-    buckets: { name: string; score: number }[];
-}
-
-const RISK_STYLE: Record<string, string> = {
-    Low: "bg-ok-tint text-ok border-ok-tint",
-    Medium: "bg-part-tint text-part border-part-tint",
-    High: "bg-danger-tint text-danger border-danger-tint",
-};
 
 export default function DashboardPage() {
     const [signedIn, setSignedIn] = useState<boolean | null>(null);
     const [name, setName] = useState<string | null>(null);
-    const [hasProfile, setHasProfile] = useState<boolean | null>(null);
-    const [risk, setRisk] = useState<Risk | null>(null);
+    const [readiness, setReadiness] = useState<Readiness | null>(null);
     const [applications, setApplications] = useState<TrackedApplication[] | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -42,30 +29,24 @@ export default function DashboardPage() {
             .then(setApplications)
             .catch((e) => (e?.status === 401 ? setSignedIn(false) : setError(e?.message ?? "Could not load your applications.")));
 
-        api<{ id?: number | null; first_name?: string | null; education_level?: string | null }>("/api/v1/profile")
-            .then(async (profile) => {
-                if (profile?.first_name) setName(profile.first_name);
-                const filled = Boolean(profile?.id && profile.education_level); // an empty profile has nothing to assess
-                setHasProfile(filled);
-                if (filled) setRisk(await api<Risk>(`/api/v1/visa-risk/${profile.id}`));
-            })
-            .catch((e) => {
-                if (e?.status === 401) setSignedIn(false);
-                else if (e?.status === 404) setHasProfile(false);
-                else setError(e?.message ?? "Could not load your profile.");
-            });
+        api<{ first_name?: string | null }>("/api/v1/profile")
+            .then((profile) => { if (profile?.first_name) setName(profile.first_name); })
+            .catch((e) => { if (e?.status === 401) setSignedIn(false); });
+        api<Readiness>("/api/v1/readiness")
+            .then(setReadiness)
+            .catch((e) => (e?.status === 401 ? setSignedIn(false) : setError(e?.message ?? "Could not load your readiness check.")));
     }, []);
 
     if (signedIn === false) {
         return <SignInPrompt title="Your dashboard" redirect="/dashboard"
-            purpose="Sign in to see your visa risk estimate, your applications and the next deadline in one place." />;
+            purpose="Sign in to see your study permit readiness, your applications and the next deadline in one place." />;
     }
 
     const upcoming = applications ? nextDeadline(applications) : null;
     const loadingText = "Loading…";
     const stats = [
-        { label: "Visa risk", value: risk ? `${risk.overall_risk}` : hasProfile === false ? "Not assessed yet" : loadingText,
-            href: "/visa-risk", icon: ShieldAlert },
+        { label: "Readiness", value: readiness ? `${readiness.summary.met} of ${readiness.summary.checked} met` : loadingText,
+            href: "/readiness", icon: ShieldCheck },
         { label: "Applications", value: applications ? String(applications.length) : loadingText, href: "/applications", icon: ClipboardList },
         { label: "Next deadline", value: applications ? (upcoming ? formatDate(upcoming.deadline) : "None set") : loadingText,
             href: "/applications", icon: CalendarDays },
@@ -97,48 +78,30 @@ export default function DashboardPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 space-y-8">
-                    <section aria-labelledby="risk" className="p-6 md:p-8 rounded-2xl border border-line bg-surface shadow-sm space-y-5">
-                        <div className="flex flex-wrap justify-between items-start gap-3">
-                            <div className="space-y-1">
-                                <h2 id="risk" className="font-display text-[22px] font-semibold">Visa risk estimate</h2>
-                                <p className="text-sm text-muted">From fixed rules and your saved profile. An estimate, not an IRCC decision.</p>
-                            </div>
-                            {risk && (
-                                <div className={`px-3 py-1 rounded-full text-sm font-semibold border ${RISK_STYLE[risk.overall_risk] ?? ""}`}>
-                                    {risk.overall_risk} risk
-                                </div>
-                            )}
+                    <section aria-labelledby="readiness" className="p-6 md:p-8 rounded-2xl border border-line bg-surface shadow-sm space-y-5">
+                        <div className="space-y-1">
+                            <h2 id="readiness" className="font-display text-[22px] font-semibold">Study permit readiness</h2>
+                            <p className="text-sm text-muted">Your figures against IRCC&apos;s requirements, from Pendu&apos;s checked rules. Not an IRCC decision.</p>
                         </div>
-
-                        {risk ? (
+                        {readiness ? (
                             <>
-                                <p className="text-sm">
-                                    Profile strength <span className="font-bold tabular-nums">{risk.score} / 100</span>
-                                    <span className="text-muted"> (higher is stronger)</span>
-                                </p>
-                                <ul className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                                    {risk.buckets.map((bucket) => (
-                                        <li key={bucket.name} className="p-3 rounded-xl border border-line bg-surface-muted">
-                                            <p className="text-xs text-muted">{bucket.name}</p>
-                                            <p className="text-sm font-semibold tabular-nums">{bucket.score} / 20</p>
+                                <p className="text-sm font-semibold">{summaryLine(readiness)}</p>
+                                <ul className="space-y-2">
+                                    {readiness.items.filter(item => item.status !== "info").map(item => (
+                                        <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-line bg-surface-muted">
+                                            <span className="text-sm font-semibold">{item.title}</span>
+                                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS[item.status].className}`}>
+                                                <span aria-hidden>{STATUS[item.status].mark}</span>{STATUS[item.status].label}
+                                            </span>
                                         </li>
                                     ))}
                                 </ul>
-                                {risk.top_concern && <p className="text-sm"><span className="font-semibold">Biggest concern:</span> {risk.top_concern}</p>}
-                                <Link href="/visa-risk" className="inline-flex items-center text-sm font-semibold text-accent hover:underline underline-offset-2">
-                                    See what to fix <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
+                                <Link href="/readiness" className="inline-flex items-center text-sm font-semibold text-accent hover:underline underline-offset-2">
+                                    {readiness.has_details ? "See the details" : "Add your details"} <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
                                 </Link>
                             </>
-                        ) : hasProfile === false ? (
-                            <div className="space-y-3">
-                                <p className="text-sm text-muted">Fill in your profile to get an estimate. It takes about two minutes.</p>
-                                <Link href="/onboarding"
-                                    className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-strong">
-                                    Fill in your profile
-                                </Link>
-                            </div>
                         ) : (
-                            <p className="text-sm text-muted">{error ? "The estimate couldn't be loaded." : "Loading your estimate…"}</p>
+                            <p className="text-sm text-muted">{error ? "The check couldn't be loaded." : "Loading your readiness check…"}</p>
                         )}
                     </section>
 

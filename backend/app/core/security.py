@@ -3,6 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 from jwt import PyJWTError as JWTError
 from passlib.context import CryptContext
+import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
@@ -39,6 +40,20 @@ def get_password_hash(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8")[:72], salt).decode("utf-8")
 
 
+def session_still_valid(user: User, payload: dict) -> bool:
+    """False for a token issued before the user's sessions were ended (password change, "sign out everywhere").
+    Tokens carry "issued" (epoch seconds, fractional) for this; one without it predates the field and counts as old,
+    but only once the user has ended their sessions at least once."""
+    if user.sessions_valid_after is None:
+        return True
+    issued = payload.get("issued")
+    if not isinstance(issued, (int, float)):
+        return False
+    # Strictly after: Windows clocks tick coarsely, so a token issued in the same tick as the sign-out has the same
+    # time and must count as old. A new sign-in can't land in that tick (checking the password alone takes ~200 ms).
+    return issued > (user.sessions_valid_after - datetime(1970, 1, 1)).total_seconds()
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     """Create a JWT access token."""
     to_encode = data.copy()
@@ -47,7 +62,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     else:
         expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     
-    to_encode.update({"exp": expire, "type": "access"})
+    to_encode.update({"exp": expire, "type": "access", "issued": time.time()})
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
@@ -57,7 +72,7 @@ def create_refresh_token(data: dict) -> str:
     to_encode = data.copy()
     expire = datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     # Unique ID so a refresh token can be revoked/rotated individually (A3)
-    to_encode.update({"exp": expire, "type": "refresh", "jti": uuid.uuid4().hex})
+    to_encode.update({"exp": expire, "type": "refresh", "jti": uuid.uuid4().hex, "issued": time.time()})
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
@@ -115,7 +130,13 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Inactive user account",
         )
-    
+
+    if not session_still_valid(user, payload):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This session was signed out. Sign in again.",
+        )
+
     return user
 
 

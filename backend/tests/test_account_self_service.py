@@ -93,3 +93,84 @@ async def test_nobody_else_can_delete_an_account_and_admins_use_the_script(clien
     refused = await client.post(f"{API}/delete", headers=headers, json={"password": PASSWORD, "confirm": "DELETE"})
     assert refused.status_code == 409 and "delete_account.py" in refused.json()["detail"]
     assert (await db_session.execute(select(func.count()).select_from(User))).scalar() == 1
+
+
+# ---------------------------------------------------------------- name, password and sessions (2026-11-29)
+
+NEW_PASSWORD = "brand-new-pass-42"
+
+
+async def refresh(client, tokens):
+    return await client.post("/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
+
+
+@pytest.mark.asyncio
+async def test_the_name_can_be_changed_and_the_email_cannot(client, db_session):
+    headers, _ = await signed_up(client, "rename-me@example.com")
+    renamed = await client.patch(API, headers=headers, json={"full_name": "  Asha   Verma ", "email": "x@example.com"})
+    assert renamed.status_code == 200 and renamed.json()["full_name"] == "Asha Verma"
+    me = (await client.get("/api/v1/auth/me", headers=headers)).json()
+    assert me["full_name"] == "Asha Verma" and me["email"] == "rename-me@example.com"
+    assert (await client.patch(API, headers=headers, json={"full_name": ""})).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_a_password_change_needs_the_current_one_and_the_policy(client, db_session):
+    headers, _ = await signed_up(client, "pw-rules@example.com")
+    wrong = await client.post(f"{API}/password", headers=headers,
+                              json={"current_password": "not-it-123", "new_password": NEW_PASSWORD})
+    assert wrong.status_code == 403            # 403, so the app doesn't renew the session and resend it
+    weak = await client.post(f"{API}/password", headers=headers,
+                             json={"current_password": PASSWORD, "new_password": "aaaaaaaaaaaa"})
+    assert weak.status_code == 422
+    same = await client.post(f"{API}/password", headers=headers,
+                             json={"current_password": PASSWORD, "new_password": PASSWORD + "x1"})
+    assert same.status_code == 200             # a different, valid password is accepted
+
+
+@pytest.mark.asyncio
+async def test_changing_the_password_ends_every_session_and_only_the_new_one_signs_in(client, db_session):
+    headers, tokens = await signed_up(client, "pw-change@example.com")
+    other_device = (await client.post("/api/v1/auth/login", json={"email": "pw-change@example.com",
+                                                                   "password": PASSWORD})).json()
+
+    changed = await client.post(f"{API}/password", headers=headers,
+                                json={"current_password": PASSWORD, "new_password": NEW_PASSWORD})
+    assert changed.status_code == 200 and changed.json()["signed_out_everywhere"] is True
+
+    assert (await client.get("/api/v1/auth/me", headers=headers)).status_code == 401
+    other_headers = {"Authorization": f"Bearer {other_device['access_token']}"}
+    assert (await client.get("/api/v1/auth/me", headers=other_headers)).status_code == 401
+    assert (await refresh(client, tokens)).status_code == 401           # can't renew an ended session either
+    assert (await refresh(client, other_device)).status_code == 401
+
+    old = await client.post("/api/v1/auth/login", json={"email": "pw-change@example.com", "password": PASSWORD})
+    assert old.status_code == 401
+    new = await client.post("/api/v1/auth/login", json={"email": "pw-change@example.com", "password": NEW_PASSWORD})
+    assert new.status_code == 200
+    fresh = {"Authorization": f"Bearer {new.json()['access_token']}"}
+    assert (await client.get("/api/v1/auth/me", headers=fresh)).status_code == 200
+    assert (await refresh(client, new.json())).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_sign_out_everywhere_ends_old_sessions_and_a_new_sign_in_works(client, db_session):
+    headers, tokens = await signed_up(client, "everywhere@example.com")
+    assert (await client.post(f"{API}/sign-out-everywhere", headers=headers)).status_code == 200
+    assert (await client.get("/api/v1/auth/me", headers=headers)).status_code == 401
+    assert (await refresh(client, tokens)).status_code == 401
+    again = await client.post("/api/v1/auth/login", json={"email": "everywhere@example.com", "password": PASSWORD})
+    assert (await client.get("/api/v1/auth/me",
+                             headers={"Authorization": f"Bearer {again.json()['access_token']}"})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_token_without_an_issue_time_counts_as_old_only_after_sessions_were_ended(client, db_session):
+    from app.core.security import session_still_valid
+    from datetime import datetime
+
+    user = User(email="legacy@example.com", hashed_password="x")
+    assert session_still_valid(user, {"sub": "1"})                       # nothing ended: old tokens still work
+    user.sessions_valid_after = datetime.utcnow()
+    assert not session_still_valid(user, {"sub": "1"})
+    assert not session_still_valid(user, {"issued": 0})

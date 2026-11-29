@@ -7,10 +7,17 @@ import { Form, FieldError } from "@/components/Form";
 import { login, safeRedirectPath } from "@/lib/auth";
 import { ShieldCheck, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 
+const ENDED_NOTICES: Record<string, string> = {
+    password: "Your password was changed and every session ended. Sign in with your new password.",
+    everywhere: "You were signed out on every device. Sign in again to continue.",
+};
+
 function LoginPageForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const redirectUrl = safeRedirectPath(searchParams.get("redirect"));
+    // Why the user was signed out (the account page sends a code, never text: a link can't put words on this page)
+    const ended = ENDED_NOTICES[searchParams.get("ended") ?? ""];
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -45,6 +52,10 @@ function LoginPageForm() {
                         Answers to Canadian study and visa questions, from official IRCC pages
                     </p>
                 </div>
+
+                {ended && !error && (
+                    <div role="status" className="rounded-lg bg-ok-tint p-3 text-sm text-ok">{ended}</div>
+                )}
 
                 {error && (
                     <div role="alert" className="flex items-center gap-2 rounded-lg bg-danger-tint p-3 text-sm text-danger">

@@ -25,6 +25,8 @@ class User(SQLModel, table=True):
     is_premium: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+    # Tokens issued before this moment are refused (password change, "sign out everywhere"; migration 018)
+    sessions_valid_after: Optional[datetime] = Field(default=None)
     
     # Relationships
     profile: Optional["Profile"] = Relationship(back_populates="user")
