@@ -229,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             title = schema.get("title", "")
             content = json.dumps(structured(title, schema, messages, conversation))
             kind = f"structured:{title}"
-        elif "Write a Statement of Purpose" in _last_user(messages):
+        elif re.search(r"Write (?:a|the) Statement of Purpose", _last_user(messages)):  # sop_draft@1 and @2
             content, kind = sop_draft(_last_user(messages)), "sop"
         else:
             content, kind = plain_answer(conversation, _question(_last_user(messages))), "answer"
