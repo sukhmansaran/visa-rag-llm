@@ -119,17 +119,29 @@ export function Sidebar() {
             <div className="p-4 border-t border-white/10 space-y-4">
                 {/* Not known yet (the first moment after a page loads): neither signed in nor "Sign in" */}
                 {authed === null ? <div className="h-[100px]" aria-hidden /> : (<>
-                <div className="flex items-center gap-3 px-3">
-                    <UserCircle className="h-8 w-8 text-rail-muted shrink-0" aria-hidden />
-                    <div className="flex flex-col min-w-0">
-                        <span className="text-sm font-semibold text-rail-ink truncate">
-                            {user?.email ? user.email.split("@")[0] : (authed ? "User" : "Guest")}
-                        </span>
-                        <span className="text-xs text-rail-muted truncate">
-                            {authed ? (user?.is_admin ? "Administrator" : "Signed in") : "Not signed in"}
-                        </span>
+                {authed ? (
+                    // Who is signed in: name, then the email (a status word here read like a "Sign in" button)
+                    <Link href="/account" aria-label="Your account"
+                        className="flex items-center gap-3 px-3 py-1 rounded-lg hover:bg-white/5 transition-colors">
+                        <UserCircle className="h-8 w-8 text-rail-muted shrink-0" aria-hidden />
+                        <div className="flex flex-col min-w-0">
+                            <span className="text-sm font-semibold text-rail-ink truncate">
+                                {user?.full_name || (user?.email ? user.email.split("@")[0] : "Your account")}
+                            </span>
+                            <span className="text-xs text-rail-muted truncate">
+                                {user?.is_admin ? "Administrator" : user?.email ?? "Your account"}
+                            </span>
+                        </div>
+                    </Link>
+                ) : (
+                    <div className="flex items-center gap-3 px-3">
+                        <UserCircle className="h-8 w-8 text-rail-muted shrink-0" aria-hidden />
+                        <div className="flex flex-col min-w-0">
+                            <span className="text-sm font-semibold text-rail-ink truncate">Guest</span>
+                            <span className="text-xs text-rail-muted truncate">Not signed in</span>
+                        </div>
                     </div>
-                </div>
+                )}
                 {authed ? (
                     <button
                         onClick={handleLogout}
