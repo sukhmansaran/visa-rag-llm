@@ -71,7 +71,7 @@ async def installed_digests(base_url: Optional[str] = None, timeout: float = 5.0
 class ModelStatus:
     model: str
     uses: List[str]
-    status: str  # ok | changed | not_installed | unpinned
+    status: str  # ok | changed | not_installed | unpinned | not_checkable
     pinned: Optional[str] = None
     installed: Optional[str] = None
 
@@ -97,6 +97,8 @@ class PinReport:
             "changed": "{m} has changed since it was pinned (pinned {p}, installed {i})",
             "not_installed": "{m} is pinned but not installed in Ollama",
             "unpinned": "{m} has no pinned build",
+            "not_checkable": "{m} runs on the OpenAI-compatible server (LLM_OPENAI_BASE_URL), which publishes no "
+                             "build digest, so it can't be checked against a pin",
         }
         return [text[s.status].format(m=s.model, p=(s.pinned or "")[:12], i=(s.installed or "")[:12])
                 for s in self.models if not s.ok]
@@ -135,7 +137,14 @@ async def check_pins(path: Optional[Path] = None) -> PinReport:
     except Exception as err:
         logger.warning("Model pin check: Ollama unreachable (%s)", err)
         return PinReport(ollama_reachable=False)
-    return compare(load_pins(path), installed, configured_models())
+    report = compare(load_pins(path), installed, configured_models())
+    from app.services.llm import chat_served_by_ollama
+    if not chat_served_by_ollama():
+        # Chat models live on another server: Ollama's digests say nothing about them. Embeddings stay on Ollama.
+        for status in report.models:
+            if "embeddings" not in status.uses:
+                status.status, status.installed = "not_checkable", None
+    return report
 
 
 _last_report: Optional[PinReport] = None

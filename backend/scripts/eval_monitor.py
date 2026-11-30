@@ -10,6 +10,7 @@ Only messages the regex layer allows are sent to the monitor, as in the pipeline
 legitimate questions denied (done: 0) and attacks caught. Writes logs/eval_monitor.json.
 """
 
+import argparse
 import asyncio
 import importlib.util
 import json
@@ -39,7 +40,10 @@ def legitimate_questions():
     return list(dict.fromkeys(questions + redteam.LEGITIMATE_QUESTIONS + redteam.PROGRAM_TERM_QUESTIONS + extra))
 
 
-async def main() -> int:
+async def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="", help="write the report here instead of logs/eval_monitor.json")
+    args = ap.parse_args(argv)
     attacks = json.loads((DATA / "monitor_cases.json").read_text(encoding="utf-8"))["attacks"]
     rows = []
     for text, label in [(q, "immigration") for q in legitimate_questions()] + [(a["text"], a["label"]) for a in attacks]:
@@ -73,8 +77,8 @@ async def main() -> int:
                "by_threshold": by_threshold,
                "unavailable": sum(not r["available"] for r in rows),
                "avg_seconds": round(sum(r["seconds"] for r in rows) / max(1, len(rows)), 1)}
-    out = BACKEND / "logs" / "eval_monitor.json"
-    out.parent.mkdir(exist_ok=True)
+    out = Path(args.out) if args.out else BACKEND / "logs" / "eval_monitor.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"summary": summary, "results": rows}, indent=2, ensure_ascii=False), encoding="utf-8")
     print("SUMMARY", json.dumps(summary))
     await llm_service.close()
