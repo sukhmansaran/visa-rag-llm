@@ -101,15 +101,16 @@ Modules in [`services/crawler/`](backend/app/services/crawler/): `frontier`, `ro
 - Jobs run as Celery tasks; periodic crawls are scheduled with Celery beat.
 
 ### 9. 🗄️ Database safety
-- Alembic migrations `001`–`015`. Migrating the development database backs it up first, and `scripts/backup_now.py --verify` proves a backup restores (row counts compared table by table).
+- Alembic migrations `001`–`019`. Migrating the development database backs it up first, and `scripts/backup_now.py --verify` proves a backup restores (row counts compared table by table).
 - Tests never touch the development database: they use allowlisted test databases only, and the migration tests snapshot the dev database and fail if it changes.
 - Automatic table creation is off by default and refused for any database outside the allowlist.
 
 ### 10. 📏 Measured, not assumed
-- [`scripts/eval_rag.py`](backend/scripts/eval_rag.py) runs 68 questions (31 critical) through the full pipeline, each routed as the API would route it, and scores answers for required facts, forbidden claims, invented numbers and whether an unanswerable question is admitted as such; [`scripts/eval_gate.py`](backend/scripts/eval_gate.py) fails a change that makes a passing case fail. The current baseline on `llama3.2:3b` passes 63 of 68 (majority of 3 runs), with no forbidden claims and no invented numbers.
+- [`scripts/eval_rag.py`](backend/scripts/eval_rag.py) runs 68 questions (31 critical) through the full pipeline, each routed as the API would route it, and scores answers for required facts, forbidden claims, invented numbers and whether an unanswerable question is admitted as such; [`scripts/eval_gate.py`](backend/scripts/eval_gate.py) fails a change that makes a passing case fail. The current baseline on `llama3.2:3b` passes 61 of 68 (majority of 3 runs), with no forbidden claims and no invented numbers.
+- [`scripts/bake_off.py`](backend/scripts/bake_off.py) compares candidate models per role (answer, planner, verifier, agent, monitor) on the same evaluations and ranks them; it changes nothing, so adopting a model still goes through the full evaluation and a pinned build.
 - 40 red-team tests script the model to do what an attacker wants (fetch attacker URLs or smuggle data out in one, follow instructions hidden in a fetched page, confirm a false "fact" the user planted, loop or split a question into dozens of parts) and check that code still holds.
-- GitHub Actions runs about 1,800 backend tests on every pull request, along with a dependency vulnerability audit, a lint/syntax gate and a frontend lint, build and audit. Tests that need a live Ollama model are skipped in CI and run locally.
-- An end-to-end job runs the built frontend and the real backend together in a browser (sign up, fast and verified answers, a refused request, profile and risk estimate, application tracker, log out), with a stand-in model. A failed run uploads traces, screenshots and every process log.
+- GitHub Actions runs about 1,950 backend tests on every pull request, along with a dependency vulnerability audit, a lint/syntax gate and a frontend lint, build and audit. Tests that need a live Ollama model are skipped in CI and run locally.
+- An end-to-end job runs the built frontend and the real backend together in a browser (sign up, fast and verified answers, a refused request, profile and readiness check, account settings, application tracker, log out), with a stand-in model. A failed run uploads traces, screenshots and every process log.
 
 ---
 
@@ -120,16 +121,16 @@ Modules in [`services/crawler/`](backend/app/services/crawler/): `frontier`, `ro
 | **Frontend** | Next.js 15.5 (App Router), React 19, TypeScript, Tailwind CSS, Lucide icons, pnpm 9.15.9 |
 | **Backend** | Python 3.12, FastAPI, Uvicorn, SQLModel, Alembic, PyJWT |
 | **Data** | PostgreSQL 16, Redis (Memurai on Windows), Celery 5 |
-| **AI** | Ollama (`llama3.2:3b` for answers, `qwen3:4b` for the input monitor, `nomic-embed-text` for embeddings), ChromaDB 0.5 (embedded), LangGraph for the optional agent loop |
+| **AI** | Ollama (`llama3.2:3b` for answers, `qwen3:4b` for the input monitor, `nomic-embed-text` for embeddings), ChromaDB 0.5 (embedded), LangGraph for the optional agent loop; chat models can also run on an OpenAI-compatible server (vLLM, TGI) on this machine (`LLM_BACKEND=openai`) |
 | **Crawler** | Playwright, httpx, BeautifulSoup4 |
 | **CI** | GitHub Actions (backend and frontend jobs, actions pinned by commit SHA) |
 
 ### Frontend pages
 | Page | State |
 |---|---|
-| Chat, Visa risk, Onboarding, Login, Signup | Connected to the backend |
+| Chat, Readiness check, Onboarding, Login, Signup | Connected to the backend. The readiness check applies each verified rule (funds, PAL, letter of acceptance, biometrics) to the student's own details: what is met, what to do, no score |
 | Dashboard, Applications, SOP writer | Connected to the backend: they show the signed-in user's own data |
-| Account, Privacy, Terms | Download or delete your own data (password and the word DELETE required); what is stored and for how long; information, not legal advice |
+| Account, Privacy, Terms | Change your name or password, sign out everywhere, download or delete your own data (password and the word DELETE required); what is stored and for how long; information, not legal advice |
 | Admin (administrators only) | Review queue for pages the agent fetched (diff, approve, reject) and a read-only view of request traces |
 
 ---
@@ -139,7 +140,7 @@ Modules in [`services/crawler/`](backend/app/services/crawler/): `frontier`, `ro
 ```
 ├── backend/
 │   ├── app/
-│   │   ├── api/v1/          # REST endpoints (auth, chat, visa risk, documents, crawler, ingest, ...)
+│   │   ├── api/v1/          # REST endpoints (auth, chat, readiness, account, documents, crawler, ingest, ...)
 │   │   ├── core/            # Config, database, security, middleware, logging, token store
 │   │   ├── agent/           # Optional agent loop (LangGraph), its next-step choice and paused-run storage
 │   │   ├── data/            # ircc_rules.yaml (dated, source-linked rules), official_sources.yaml (page registry)
