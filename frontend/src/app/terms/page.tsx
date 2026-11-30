@@ -39,7 +39,7 @@ export default function TermsPage() {
                 <ul className="list-disc pl-5 space-y-2">
                     <li>Answers can be wrong, incomplete or out of date. Immigration rules, fees and processing times change, and a saved copy of a page can lag behind the live one.</li>
                     <li>A &ldquo;verified&rdquo; mark means the statement was found word for word on the cited official page. It does not mean the statement applies to you.</li>
-                    <li>The visa risk assessment is a rule-based estimate from what you entered. It does not predict any decision by Immigration, Refugees and Citizenship Canada (IRCC).</li>
+                    <li>The study permit readiness check applies Pendu&rsquo;s checked rules to what you entered. It is a checklist, not a prediction of any decision by Immigration, Refugees and Citizenship Canada (IRCC): an officer decides.</li>
                     <li>A Statement of Purpose draft is a starting point written by an AI model. It is not checked against official sources; review and rewrite it yourself.</li>
                     <li>Pendu is not affiliated with IRCC or the Government of Canada.</li>
                 </ul>

@@ -166,26 +166,32 @@ export default function ApplicationsPage() {
                                 <p className="text-sm text-muted">{application.program_name}</p>
                                 {application.notes && <p className="text-sm text-subtle">{application.notes}</p>}
                             </div>
-                            <div className="sm:text-right space-y-1">
-                                <p className="flex items-center gap-1 sm:justify-end text-sm text-muted">
-                                    <CalendarDays className="h-3.5 w-3.5" aria-hidden />
-                                    {application.deadline ? `Deadline ${formatDate(application.deadline)}` : "No deadline set"}
-                                </p>
-                                <p className="text-xs text-subtle">Updated {formatDate(application.updated_at)}</p>
+                            {/* Dates, then the stage and remove controls as one group: on a phone the group moves to
+                                its own line as a pair instead of leaving the remove button alone on a line */}
+                            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 w-full sm:w-auto">
+                                <div className="sm:text-right space-y-1">
+                                    <p className="flex items-center gap-1 sm:justify-end text-sm text-muted">
+                                        <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+                                        {application.deadline ? `Deadline ${formatDate(application.deadline)}` : "No deadline set"}
+                                    </p>
+                                    <p className="text-xs text-subtle">Updated {formatDate(application.updated_at)}</p>
+                                </div>
+                                <div className="flex items-center gap-2 ml-auto sm:ml-0">
+                                    <select
+                                        aria-label={`Stage of ${application.university_name}`}
+                                        value={application.status}
+                                        onChange={(e) => setStage(application.id, e.target.value)}
+                                        className={`min-h-10 px-3 rounded-lg text-sm font-semibold border-0 ${stage.style}`}
+                                    >
+                                        {!STAGES.some((s) => s.value === application.status) && <option value={application.status}>{application.status}</option>}
+                                        {STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                                    </select>
+                                    <button onClick={() => remove(application)} aria-label={`Remove ${application.university_name}`}
+                                        className="h-10 w-10 flex items-center justify-center rounded-lg text-subtle hover:text-danger hover:bg-danger-tint transition-colors">
+                                        <Trash2 className="h-4 w-4" aria-hidden />
+                                    </button>
+                                </div>
                             </div>
-                            <select
-                                aria-label={`Stage of ${application.university_name}`}
-                                value={application.status}
-                                onChange={(e) => setStage(application.id, e.target.value)}
-                                className={`min-h-10 px-3 rounded-lg text-sm font-semibold border-0 ${stage.style}`}
-                            >
-                                {!STAGES.some((s) => s.value === application.status) && <option value={application.status}>{application.status}</option>}
-                                {STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                            </select>
-                            <button onClick={() => remove(application)} aria-label={`Remove ${application.university_name}`}
-                                className="h-10 w-10 flex items-center justify-center rounded-lg text-subtle hover:text-danger hover:bg-danger-tint transition-colors">
-                                <Trash2 className="h-4 w-4" aria-hidden />
-                            </button>
                         </div>
                     );
                 })}

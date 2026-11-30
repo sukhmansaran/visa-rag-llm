@@ -54,7 +54,7 @@ function SignupPageForm() {
                     </div>
                     <h1 className="mt-5 font-display text-[32px] leading-tight font-semibold tracking-tight">Create an account</h1>
                     <p className="mt-2 text-sm text-muted">
-                        Free. Ask questions, check your visa risk and track your applications.
+                        Free. Ask questions, check your study permit readiness and track your applications.
                     </p>
                 </div>
 
