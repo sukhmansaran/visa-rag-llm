@@ -58,6 +58,15 @@ def _money(amount: float) -> str:
     return f"CAD {amount:,.0f}"
 
 
+def _day(value: Any) -> str:
+    """A rule date as the page shows dates ("Sep 1, 2026"), not ISO; anything unparseable as it is."""
+    try:
+        day = value if isinstance(value, date) else date.fromisoformat(str(value))
+    except ValueError:
+        return str(value)
+    return f"{day:%b} {day.day}, {day.year}"
+
+
 # ---------------------------------------------------------------- the checks
 
 def funds(profile: Profile) -> Dict[str, Any]:
@@ -73,7 +82,7 @@ def funds(profile: Profile) -> Dict[str, Any]:
     item["source_url"] = result.source_url
     living = result.base_living_cad + result.additional_dependents_cad
     people = f"{result.family_count} {'person' if result.family_count == 1 else 'people'}"
-    where = "Quebec's amounts" if in_quebec else f"the schedule in force from {result.effective_from}"
+    where = "Quebec's amounts" if in_quebec else f"the amounts in force from {_day(result.effective_from)}"
     if missing:
         item["detail"] = (f"Living costs alone for {people} are {_money(living)} ({where}). Add "
                           f"{' and '.join(missing)} to see whether you have enough: you need living costs plus "

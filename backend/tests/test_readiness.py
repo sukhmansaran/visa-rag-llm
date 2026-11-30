@@ -57,6 +57,13 @@ def test_without_tuition_or_funds_the_check_asks_for_them():
     assert "first-year tuition" in funds["detail"] and "money you can show" in funds["detail"]
 
 
+def test_the_schedules_date_reads_like_the_pages_other_dates():
+    start = date.fromisoformat(str(rule_engine.calculate_proof_of_funds(family_members_count=1).effective_from))
+    funds = item(readiness.check(profile(family_members=1)), "proof_of_funds")
+    assert f"in force from {start:%b} {start.day}, {start.year}" in funds["detail"]
+    assert start.isoformat() not in funds["detail"]
+
+
 # ---------------------------------------------------------------- provincial attestation letter
 
 def test_a_masters_at_a_public_school_needs_no_letter_but_proof_of_the_exemption():

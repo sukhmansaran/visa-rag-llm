@@ -23,7 +23,7 @@ const navItems = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Readiness", href: "/readiness", icon: ShieldCheck },
     { name: "Applications", href: "/applications", icon: ClipboardList },
-    { name: "SOP Generator", href: "/sop", icon: FileEdit },
+    { name: "Statement of Purpose", href: "/sop", icon: FileEdit },
     { name: "Ask Pendu", href: "/chat", icon: MessageSquare },
 ];
 
