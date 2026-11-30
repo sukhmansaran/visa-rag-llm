@@ -1,5 +1,5 @@
 """
-LLM gateway using Ollama (local inference).
+LLM gateway: Ollama by default, or any OpenAI-compatible server (M5.7).
 
 OllamaService is the single LLM provider (chat answers, SOP generation, crawler structuring) and the one
 place every model call goes through (M0.4):
@@ -7,6 +7,9 @@ place every model call goes through (M0.4):
 - structured_call(): JSON-schema-constrained output validated with Pydantic, one corrective retry;
 - call accounting: tokens and Ollama's own timings per call, collected per request via record_llm_calls();
 - a concurrency limit with queueing (a CPU serves one generation at a time well).
+
+LLM_BACKEND picks the wire format: Ollama's /api/chat, or /chat/completions on an OpenAI-compatible server
+(vLLM, TGI, or Ollama's own /v1). Everything above the wire (roles, failover, queue, retries, accounting) is shared.
 """
 
 import asyncio
@@ -78,6 +81,23 @@ class LLMCallStats:
         self.generation_s = seconds("eval_duration")
         self.total_s = seconds("total_duration")
 
+    def absorb_openai_usage(self, data: Dict[str, Any]) -> None:
+        """Token counts from an OpenAI-style "usage" object, and durations from "timings" where the server adds
+        them (Ollama's /v1 and llama.cpp do; vLLM doesn't, so speed is then judged from wall_s)."""
+        usage = data.get("usage") or {}
+        if isinstance(usage.get("prompt_tokens"), int):
+            self.prompt_tokens = usage["prompt_tokens"]
+        if isinstance(usage.get("completion_tokens"), int):
+            self.output_tokens = usage["completion_tokens"]
+        timings = data.get("timings") or {}
+        prompt_ms, predicted_ms = timings.get("prompt_ms"), timings.get("predicted_ms")
+        if isinstance(prompt_ms, (int, float)):
+            self.prompt_s = round(prompt_ms / 1000, 3)
+        if isinstance(predicted_ms, (int, float)):
+            self.generation_s = round(predicted_ms / 1000, 3)
+        if self.prompt_s is not None and self.generation_s is not None:
+            self.total_s = round(self.prompt_s + self.generation_s, 3)
+
 
 _call_log: contextvars.ContextVar[Optional[List[LLMCallStats]]] = contextvars.ContextVar("llm_call_log", default=None)
 
@@ -148,6 +168,33 @@ def _is_failover_error(error: AIServiceUnavailableError) -> bool:
     return isinstance(status, int) and (status >= 500 or status == 404)
 
 
+def _is_local_host(host: str) -> bool:
+    host = host.lower().strip("[]")
+    return host in ("localhost", "::1") or host.startswith("127.")
+
+
+def openai_base_url() -> str:
+    """The OpenAI-compatible server's base URL. Refuses a server on another machine unless the owner allowed it
+    (LLM_REMOTE_ALLOWED): questions and profile details are sent to it, and user data stays on this machine."""
+    url = settings.LLM_OPENAI_BASE_URL.rstrip("/")
+    if not settings.LLM_REMOTE_ALLOWED and not _is_local_host(httpx.URL(url).host or ""):
+        logger.error("[LLM] LLM_OPENAI_BASE_URL is not on this machine and LLM_REMOTE_ALLOWED is off; refusing")
+        raise AIServiceUnavailableError(
+            message="The AI service is configured on another machine, which this installation doesn't allow.",
+            details={"reason": "remote_not_allowed"},
+        )
+    return url
+
+
+def chat_served_by_ollama() -> bool:
+    """True when the chat models run on the Ollama at OLLAMA_BASE_URL (either API), so its model list, digests and
+    pins apply to them."""
+    if settings.LLM_BACKEND != "openai":
+        return True
+    chat, ollama = httpx.URL(settings.LLM_OPENAI_BASE_URL), httpx.URL(settings.OLLAMA_BASE_URL)
+    return (chat.host, chat.port) == (ollama.host, ollama.port)
+
+
 class OllamaService:
     """
     LLM gateway backed by a local Ollama instance.
@@ -182,6 +229,8 @@ class OllamaService:
         The exact build of `model` that Ollama serves (its manifest digest), for traces (principle 11).
         Cached; re-read at most once a minute so a re-pulled model shows up. None if Ollama is unreachable.
         """
+        if not chat_served_by_ollama():
+            return None  # an OpenAI-compatible server publishes no build digest (pins: model_pins "not_checkable")
         name = model if ":" in model else f"{model}:latest"
         if name not in self._digests or time.time() - self._digests_checked_at > 60:
             try:
@@ -331,6 +380,8 @@ class OllamaService:
         max_tokens: int,
         json_schema: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        if settings.LLM_BACKEND == "openai":
+            return OllamaService._openai_payload(model, messages, stream, temperature, max_tokens, json_schema)
         payload: Dict[str, Any] = {
             "model": model,
             "messages": messages,
@@ -348,19 +399,96 @@ class OllamaService:
             payload["options"]["num_gpu"] = 0  # stay off the GPU so it does not evict the primary model
         return payload
 
+    @staticmethod
+    def _openai_payload(
+        model: str,
+        messages: List[Dict[str, str]],
+        stream: bool,
+        temperature: float,
+        max_tokens: int,
+        json_schema: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """A /chat/completions request. Structured calls send the schema as response_format (vLLM guided decoding,
+        Ollama structured outputs); a stream asks for token usage in its last event."""
+        payload: Dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "stream": stream,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if stream:
+            payload["stream_options"] = {"include_usage": True}
+        if json_schema is not None:
+            payload["response_format"] = {"type": "json_schema", "json_schema": {"name": "reply", "schema": json_schema}}
+        if not settings.OLLAMA_THINK and chat_served_by_ollama():
+            # Ollama's /v1 equivalent of think=false. Without it qwen3 thinks before a schema reply and runs out of
+            # tokens with the JSON still empty (the monitor's 60-token verdict came back empty, 2026-11-30).
+            payload["reasoning_effort"] = "none"
+        payload.update(settings.LLM_OPENAI_EXTRA_BODY or {})
+        return payload
+
+    def _chat_endpoint(self) -> tuple:
+        """(URL, headers) of the chat call for the configured backend."""
+        headers = {"Content-Type": "application/json"}
+        if settings.LLM_BACKEND != "openai":
+            return f"{self.base_url}/api/chat", headers
+        key = settings.LLM_OPENAI_API_KEY
+        if key is not None and key.get_secret_value():
+            headers["Authorization"] = f"Bearer {key.get_secret_value()}"
+        return f"{openai_base_url()}/chat/completions", headers
+
+    @staticmethod
+    def _reply_content(data: Any, stats: LLMCallStats) -> str:
+        """The reply text of a non-streaming response, with its accounting copied into stats."""
+        if not isinstance(data, dict):
+            return ""
+        if settings.LLM_BACKEND == "openai":
+            stats.absorb_openai_usage(data)
+            choices = data.get("choices") or [{}]
+            return ((choices[0] or {}).get("message") or {}).get("content") or ""
+        stats.absorb_ollama_timings(data)
+        return (data.get("message") or {}).get("content") or ""
+
+    @staticmethod
+    def _stream_chunk(line: str, stats: LLMCallStats) -> str:
+        """The text in one line of a stream ("" for none), copying the final accounting into stats.
+        Ollama sends one JSON object per line; an OpenAI-compatible server sends "data: {...}" events."""
+        if settings.LLM_BACKEND == "openai":
+            if not line.startswith("data:"):
+                return ""
+            line = line[len("data:"):].strip()
+            if line == "[DONE]":
+                return ""
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            return ""
+        if not isinstance(data, dict):
+            return ""
+        if settings.LLM_BACKEND == "openai":
+            if data.get("usage"):
+                stats.absorb_openai_usage(data)
+            choices = data.get("choices") or []
+            return ((choices[0] or {}).get("delta") or {}).get("content") or "" if choices else ""
+        if data.get("done"):
+            stats.absorb_ollama_timings(data)
+        return (data.get("message") or {}).get("content") or ""
+
     # ------------------------------------------------------------------ calls
 
     async def _chat_once(self, payload: Dict[str, Any], stats: LLMCallStats) -> str:
         """One non-streaming /api/chat call: queue, post, account. Returns the message content."""
         started = time.perf_counter()
         try:
+            url, headers = self._chat_endpoint()
             async with self._slot(stats):
                 client = self._get_client()
                 # Non-streaming: the whole answer must arrive within the read timeout. On CPU
                 # (~7 tokens/s) a 700-token answer takes ~100 s, so this needs a generous limit.
                 response = await client.post(
-                    f"{self.base_url}/api/chat",
-                    headers={"Content-Type": "application/json"},
+                    url,
+                    headers=headers,
                     json=payload,
                     timeout=httpx.Timeout(connect=5.0, read=settings.OLLAMA_REQUEST_TIMEOUT_SECONDS, write=10.0, pool=10.0),
                 )
@@ -372,10 +500,7 @@ class OllamaService:
                         details={"status_code": response.status_code},
                     )
 
-                data = response.json()
-                if isinstance(data, dict):
-                    stats.absorb_ollama_timings(data)
-                content = data.get("message", {}).get("content", "")
+                content = self._reply_content(response.json(), stats)
 
                 if not content:
                     raise AIServiceUnavailableError("Ollama returned an empty response.", details={"reason": "empty_response"})
@@ -518,13 +643,14 @@ class OllamaService:
         started = time.perf_counter()
         completed = False
         try:
+            url, headers = self._chat_endpoint()
             async with self._slot(stats):
                 client = self._get_client()
                 # Streaming: read timeout applies between chunks, so long answers are fine
                 async with client.stream(
                     "POST",
-                    f"{self.base_url}/api/chat",
-                    headers={"Content-Type": "application/json"},
+                    url,
+                    headers=headers,
                     json=payload,
                 ) as response:
 
@@ -538,15 +664,7 @@ class OllamaService:
                     logger.info("[OLLAMA STREAM] Connected, receiving stream...")
 
                     async for line in response.aiter_lines():
-                        if not line:
-                            continue
-                        try:
-                            data = json.loads(line)
-                        except json.JSONDecodeError:
-                            continue
-                        if data.get("done"):
-                            stats.absorb_ollama_timings(data)
-                        chunk = data.get("message", {}).get("content", "")
+                        chunk = self._stream_chunk(line, stats) if line else ""
                         if chunk:
                             yield chunk
 

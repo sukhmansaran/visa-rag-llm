@@ -1,6 +1,6 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic_settings import BaseSettings
-from pydantic import validator, Field
+from pydantic import SecretStr, validator, Field
 import os
 import re
 
@@ -49,6 +49,21 @@ class Settings(BaseSettings):
     OLLAMA_NUM_CTX: int = 4096
     # Ask thinking-capable models to skip hidden reasoning (a CPU can't afford it). Some builds ignore this.
     OLLAMA_THINK: bool = False
+
+    # Which API the chat models are called through (M5.7). "ollama" = Ollama's own /api/chat (the default).
+    # "openai" = an OpenAI-compatible /chat/completions server (vLLM or TGI on a GPU; Ollama serves one at /v1 too,
+    # so this can be run and evaluated locally). Embeddings stay on Ollama either way: moving them means re-embedding
+    # the knowledge base. Model names are the server's own (Ollama tags, or e.g. "Qwen/Qwen3-8B" on vLLM).
+    LLM_BACKEND: Literal["ollama", "openai"] = "ollama"
+    LLM_OPENAI_BASE_URL: str = "http://localhost:11434/v1"
+    LLM_OPENAI_API_KEY: Optional[SecretStr] = None
+    # Extra JSON fields for every OpenAI-backend request, e.g. {"chat_template_kwargs": {"enable_thinking": false}}
+    # to stop Qwen3 thinking on vLLM. Ollama's num_ctx / num_gpu / think options don't exist on this API: set the
+    # context length on the server itself (Ollama's default, 4096, equals OLLAMA_NUM_CTX).
+    LLM_OPENAI_EXTRA_BODY: Dict[str, Any] = {}
+    # User questions and profile details reach the model server. Off: the OpenAI backend must be on this machine
+    # (localhost). A remote GPU server is the owner's decision (principle: user data never leaves the machine).
+    LLM_REMOTE_ALLOWED: bool = False
 
     # LLM gateway (M0.4). Per-role models; empty = OLLAMA_MODEL.
     LLM_MODEL_PLANNER: Optional[str] = None    # question analysis / decomposition
