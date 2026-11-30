@@ -3,6 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 from jwt import PyJWTError as JWTError
 from passlib.context import CryptContext
+import math
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -51,7 +52,11 @@ def session_still_valid(user: User, payload: dict) -> bool:
         return False
     # Strictly after: Windows clocks tick coarsely, so a token issued in the same tick as the sign-out has the same
     # time and must count as old. A new sign-in can't land in that tick (checking the password alone takes ~200 ms).
-    return issued > (user.sessions_valid_after - datetime(1970, 1, 1)).total_seconds()
+    # Compared in whole microseconds: "issued" (time.time()) carries sub-microsecond digits that the datetime drops, so
+    # in floats a same-tick token looked a fraction of a microsecond newer and was let through.
+    issued_us = math.floor(issued * 1_000_000)
+    ended_us = (user.sessions_valid_after - datetime(1970, 1, 1)) // timedelta(microseconds=1)
+    return issued_us > ended_us
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:

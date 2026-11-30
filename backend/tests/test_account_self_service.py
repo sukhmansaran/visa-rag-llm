@@ -174,3 +174,20 @@ async def test_a_token_without_an_issue_time_counts_as_old_only_after_sessions_w
     user.sessions_valid_after = datetime.utcnow()
     assert not session_still_valid(user, {"sub": "1"})
     assert not session_still_valid(user, {"issued": 0})
+
+
+def test_a_token_from_the_same_clock_tick_as_the_sign_out_counts_as_old():
+    """time.time() keeps digits below a microsecond and the stored datetime doesn't: a token issued in the same
+    Windows clock tick as the sign-out must not look newer because of them (this made the sign-out test flaky)."""
+    from app.core.security import session_still_valid
+    from datetime import datetime, timedelta
+
+    ended = datetime(2026, 11, 30, 12, 0, 0, 123456)
+    ended_epoch = (ended - datetime(1970, 1, 1)).total_seconds()
+    user = User(email="tick@example.com", hashed_password="x", sessions_valid_after=ended)
+
+    assert not session_still_valid(user, {"issued": ended_epoch + 0.0000004})   # same tick, sub-microsecond later
+    assert not session_still_valid(user, {"issued": ended_epoch})
+    assert not session_still_valid(user, {"issued": ended_epoch - 1})
+    later = (ended + timedelta(milliseconds=16) - datetime(1970, 1, 1)).total_seconds()
+    assert session_still_valid(user, {"issued": later})                          # the next tick: a new sign-in
