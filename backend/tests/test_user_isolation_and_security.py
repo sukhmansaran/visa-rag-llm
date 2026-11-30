@@ -372,7 +372,8 @@ async def test_readiness_uses_only_the_signed_in_users_profile(client: AsyncClie
 
     mine = await client.get("/api/v1/readiness", headers=user_a["headers"])
     assert mine.status_code == 200 and mine.json()["has_details"] is True
-    assert "CAD 70,000" in mine.json()["items"][0]["detail"]
+    funds = next(item for item in mine.json()["items"] if item["id"] == "proof_of_funds")
+    assert "CAD 70,000" in funds["detail"]
 
     theirs = await client.get("/api/v1/readiness", headers=user_b["headers"])
     assert theirs.status_code == 200 and theirs.json()["has_details"] is False
