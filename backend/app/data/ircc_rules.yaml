@@ -5,7 +5,7 @@
 # ==============================================================================
 
 version: "2026.5"
-last_updated: "2026-11-29"
+last_updated: "2026-11-30"
 
 proof_of_funds:
   rule_id: "IRCC-POF-SCHEDULES"
@@ -239,10 +239,12 @@ letter_of_acceptance:
   title: Letter of acceptance from a designated learning institution (DLI)
   # The pages state the requirement but no date it took effect: none is recorded rather than one invented
   effective_from: null
-  last_verified: '2026-11-29'
-  verified_by: Checked against the live get-documents.html and designated-learning-institutions-list.html by an AI
-    assistant on 2026-11-29 at the owner's request ('Always required'; 'You need a letter of acceptance (LOA) from a
-    DLI to apply for a study permit'; the family-member sentence quoted below); owner review pending
+  last_verified: '2026-11-30'
+  verified_by: Checked against the live get-documents.html (page dated 2026-10-06) and
+    designated-learning-institutions-list.html (page dated 2026-11-23) by an AI assistant on 2026-11-29 and again on
+    2026-11-30 ('Always required'; 'You need a letter of acceptance (LOA) from a DLI to apply for a study permit'; the
+    family-member sentence quoted below). The owner delegated this review to the AI assistant on 2026-11-30 and has
+    not checked it personally
   source_url: https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html
   dli_list_url: https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html
   required: true
