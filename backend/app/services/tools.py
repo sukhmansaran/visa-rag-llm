@@ -73,7 +73,7 @@ async def _rules(args: RulesArgs) -> RulesResult:
     intent, visa_type = parsed.get("intent", "general"), parsed.get("visa_type", "Student")
     return RulesResult(
         intent=intent, visa_type=visa_type,
-        facts=rule_engine.try_rule_answer(intent, args.country, visa_type, query=args.question),
+        facts=await rule_engine.rule_facts(intent, args.country, visa_type, query=args.question),
         guarantee_fact=rule_engine.approval_guarantee_fact(args.question),
         closed_program_fact=rule_engine.discontinued_program_fact(args.question),
         rules_version=get_rules_content_hash())

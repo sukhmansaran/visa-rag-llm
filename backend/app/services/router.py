@@ -62,8 +62,8 @@ async def has_rule_facts(question: str, country: str = "Canada") -> bool:
     if rule_engine.approval_guarantee_fact(question) or rule_engine.discontinued_program_fact(question):
         return True
     parsed = await intent_parser.parse_intent(question)
-    facts = rule_engine.try_rule_answer(parsed.get("intent", "general"), country,
-                                        parsed.get("visa_type", "Student"), query=question)
+    facts = await rule_engine.rule_facts(parsed.get("intent", "general"), country,
+                                         parsed.get("visa_type", "Student"), query=question)
     return bool(facts) and "PROCESSING TIMES" not in facts
 
 

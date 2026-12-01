@@ -644,16 +644,7 @@ class RuleEngine:
             r"|\bhow\s+long\s+(?:does|will|would)\s+(?:it|my|the|an?)\b.{0,40}\b(?:take|process|approved?|decision)\b",
             query_lower,
         ):
-            rule = self.rules_data.get("processing_times", {})
-            return (
-                f"OFFICIAL IRCC REGULATORY FACTS - APPLICATION PROCESSING TIMES (verified {rule.get('last_verified', '')}):\n"
-                f"- Source: {rule.get('source_url', '')}\n"
-                "- Pendu's official sources do NOT include current processing times. "
-                "Do not state or estimate any number of days, weeks or months.\n"
-                "- IRCC processing times change regularly and vary by application type and by the country you apply from.\n"
-                "- The applicant should check the current time for their exact application with IRCC's official tool: "
-                f"{rule.get('source_url', '')}"
-            )
+            return self._processing_times_facts()
 
         # 3c. Biometrics (hardening 3: answers invented "valid 5 years" and "children under 18 are exempt")
         if re.search(r"\bbiometric|\bfingerprint", query_lower):
@@ -671,7 +662,90 @@ class RuleEngine:
             "winter break", "summer break", "scheduled break", "academic break", "reading week", "work full-time",
             "work full time", "work during the break", "work during my break"
         ]):
-            return (
+            return self._off_campus_work_facts()
+
+        # 6. Post-Graduation Work Permit (PGWP) Guidelines
+        if any(w in query_lower for w in [
+            "pgwp", "post-graduation work permit", "post graduation", "work permit after graduation",
+            "graduate from", "master's degree", "masters degree", "university of toronto"
+        ]):
+            return self._pgwp_facts()
+
+        # 7. Canada Student Visa Financial Requirements (Default / General)
+        if any(w in query_lower for w in ["financial", "funds", "cost", "bank", "gic", "tuition", "living expense", "money", "fee", "sds"]) or \
+           (country == "canada" and visa_type == "student" and intent == "financial"):
+            return self._funds_facts()
+
+        # 8. Canada Student Visa Document Checklist & Attestation
+        if any(w in query_lower for w in ["checklist", "document", "pal", "attestation", "loa", "dli", "require", "paperwork"]) or \
+           (country == "canada" and visa_type == "student" and intent == "checklist"):
+            return self._checklist_facts()
+
+        # 9. General Canada Visitor / Tourist Requirements
+        # "Do Brazilians need a visa to study?": the visa/eTA rule depends on citizenship, not on the reason for the trip
+        if any(w in query_lower for w in ["tourist", "visitor", "travel", "visit canada", "eta", "trv", "need a visa",
+                                          "need visa", "visa to study", "visa to come", "need an eta"])                 or visa_type == "tourist":
+            return self._visitor_facts()
+
+        return None
+
+    # ------------------------------------------------------------------ sections by meaning (M5.2b)
+
+    async def rule_facts(self, intent: str, country: str, visa_type: str, query: str = "") -> Optional[str]:
+        """
+        The rule facts for a question: the keyword matching above first; when it finds nothing, the section the
+        nearest labelled reference questions name (app/services/rule_sections.py). Never vetoes a keyword match:
+        withholding the owner's verified facts costs more than an extra fact block (M5.2).
+        """
+        facts, _ = await self.rule_facts_with_method(intent, country, visa_type, query)
+        return facts
+
+    async def rule_facts_with_method(self, intent: str, country: str, visa_type: str,
+                                     query: str = "") -> "tuple[Optional[str], Optional[str]]":
+        """(facts, how they were found: "keyword", "meaning:<section>", or None when there are none)."""
+        facts = self.try_rule_answer(intent, country, visa_type, query=query)
+        if facts:
+            return facts, "keyword"
+        from app.services.rule_sections import MIN_SHARE, rule_section_matcher
+
+        match = await rule_section_matcher.match(query)
+        if match is None or match.section == "none" or match.share < MIN_SHARE:
+            return None, None
+        facts = self.facts_for_section(match.section, query)
+        return (facts, f"meaning:{match.section}") if facts else (None, None)
+
+    def facts_for_section(self, section: str, query: str = "") -> Optional[str]:
+        """The fact block for a section named by meaning. A section whose facts need figures from the question
+        (language: test scores to convert) has none without them; the PAL's general rule is in the checklist."""
+        builders = {
+            "funds": self._funds_facts,
+            "off_campus_work": self._off_campus_work_facts,
+            "pgwp": self._pgwp_facts,
+            "pal": self._checklist_facts,
+            "checklist": self._checklist_facts,
+            "express_entry": lambda: self._express_entry_facts(query),
+            "visitor": self._visitor_facts,
+            "biometrics": self._biometrics_facts,
+            "processing_times": self._processing_times_facts,
+        }
+        builder = builders.get(section)
+        return builder() if builder else None
+
+    def _processing_times_facts(self) -> str:
+        """Processing times: never a number (they change regularly); IRCC's live tool instead."""
+        rule = self.rules_data.get("processing_times", {})
+        return (
+            f"OFFICIAL IRCC REGULATORY FACTS - APPLICATION PROCESSING TIMES (verified {rule.get('last_verified', '')}):\n"
+            f"- Source: {rule.get('source_url', '')}\n"
+            "- Pendu's official sources do NOT include current processing times. "
+            "Do not state or estimate any number of days, weeks or months.\n"
+            "- IRCC processing times change regularly and vary by application type and by the country you apply from.\n"
+            "- The applicant should check the current time for their exact application with IRCC's official tool: "
+            f"{rule.get('source_url', '')}"
+        )
+
+    def _off_campus_work_facts(self) -> str:
+        return (
                 "OFFICIAL IRCC REGULATORY FACTS — INTERNATIONAL STUDENT WORK REGULATIONS (as of November 8, 2024; verified 2026-10-12):\n"
                 "- Source: https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/work-off-campus.html\n"
                 "- Off-Campus Work Authorization: International students holding a valid Canadian study permit are authorized to work off-campus "
@@ -690,47 +764,26 @@ class RuleEngine:
                 "- Regulatory Authority: IRCC International Student Program Off-Campus Work Guidelines (IRPR Section 186(v))."
             )
 
-        # 6. Post-Graduation Work Permit (PGWP) Guidelines
-        if any(w in query_lower for w in [
-            "pgwp", "post-graduation work permit", "post graduation", "work permit after graduation",
-            "graduate from", "master's degree", "masters degree", "university of toronto"
-        ]):
-            return self._pgwp_facts()
-
-        # 7. Canada Student Visa Financial Requirements (Default / General)
-        if any(w in query_lower for w in ["financial", "funds", "cost", "bank", "gic", "tuition", "living expense", "money", "fee", "sds"]) or \
-           (country == "canada" and visa_type == "student" and intent == "financial"):
-            section = self._pof_section()
-            schedule = self.get_pof_schedule()
-            single = int(schedule["rates_by_family_size"][1])
-            quebec = section.get("quebec_guidelines", {})
-            quebec_single = int(quebec["rates_by_family_size"][1])
-            return (
-                f"OFFICIAL IRCC REGULATORY FACTS — STUDY PERMIT FINANCIAL REQUIREMENTS (schedule effective {schedule['effective_from']}; verified {section.get('last_verified', '')}):\n"
-                f"- Source: {section['source_url']}\n"
-                f"- Cost of Living Requirement: The minimum proof of funds for living expenses outside Quebec is CAD ${single:,} per year for a single applicant "
-                f"(applications submitted on or after {schedule['effective_from']}; higher amounts apply for each accompanying family member).\n"
-                f"- Quebec sets its own amounts instead: CAD ${quebec_single:,} per year for one person for applications "
-                f"made as of {quebec.get('effective_from', '')} (source: {quebec.get('source_url', '')}).\n"
-                f"- First-Year Tuition: In addition to living expenses (CAD ${single:,}), the applicant must demonstrate sufficient accessible funds to pay the entire first year of tuition fees.\n"
-                "- Transportation: Must also show funds for transportation to and from Canada for the applicant and any accompanying family members.\n"
-                f"- Student Direct Stream (SDS) Status: TERMINATED. {self.rules_data.get('student_direct_stream', {}).get('termination_notice', '')}\n"
-                "- Acceptable Proof of Financial Support: bank statements for the past 6 months (including the month of the application or the month before), proof of a Canadian bank account in the applicant's name, a Guaranteed Investment Certificate (GIC), a student or education loan from a bank, proof of a scholarship or Government of Canada-funded program, or proof of paid first-year tuition and housing.\n"
-                "- Regulatory Authority: IRCC Proof of Financial Support Guidelines for International Students."
-            )
-
-        # 8. Canada Student Visa Document Checklist & Attestation
-        if any(w in query_lower for w in ["checklist", "document", "pal", "attestation", "loa", "dli", "require", "paperwork"]) or \
-           (country == "canada" and visa_type == "student" and intent == "checklist"):
-            return self._checklist_facts()
-
-        # 9. General Canada Visitor / Tourist Requirements
-        # "Do Brazilians need a visa to study?": the visa/eTA rule depends on citizenship, not on the reason for the trip
-        if any(w in query_lower for w in ["tourist", "visitor", "travel", "visit canada", "eta", "trv", "need a visa",
-                                          "need visa", "visa to study", "visa to come", "need an eta"])                 or visa_type == "tourist":
-            return self._visitor_facts()
-
-        return None
+    def _funds_facts(self) -> str:
+        """The general proof-of-funds facts (no figures from the question: the calculation is above)."""
+        section = self._pof_section()
+        schedule = self.get_pof_schedule()
+        single = int(schedule["rates_by_family_size"][1])
+        quebec = section.get("quebec_guidelines", {})
+        quebec_single = int(quebec["rates_by_family_size"][1])
+        return (
+            f"OFFICIAL IRCC REGULATORY FACTS — STUDY PERMIT FINANCIAL REQUIREMENTS (schedule effective {schedule['effective_from']}; verified {section.get('last_verified', '')}):\n"
+            f"- Source: {section['source_url']}\n"
+            f"- Cost of Living Requirement: The minimum proof of funds for living expenses outside Quebec is CAD ${single:,} per year for a single applicant "
+            f"(applications submitted on or after {schedule['effective_from']}; higher amounts apply for each accompanying family member).\n"
+            f"- Quebec sets its own amounts instead: CAD ${quebec_single:,} per year for one person for applications "
+            f"made as of {quebec.get('effective_from', '')} (source: {quebec.get('source_url', '')}).\n"
+            f"- First-Year Tuition: In addition to living expenses (CAD ${single:,}), the applicant must demonstrate sufficient accessible funds to pay the entire first year of tuition fees.\n"
+            "- Transportation: Must also show funds for transportation to and from Canada for the applicant and any accompanying family members.\n"
+            f"- Student Direct Stream (SDS) Status: TERMINATED. {self.rules_data.get('student_direct_stream', {}).get('termination_notice', '')}\n"
+            "- Acceptable Proof of Financial Support: bank statements for the past 6 months (including the month of the application or the month before), proof of a Canadian bank account in the applicant's name, a Guaranteed Investment Certificate (GIC), a student or education loan from a bank, proof of a scholarship or Government of Canada-funded program, or proof of paid first-year tuition and housing.\n"
+            "- Regulatory Authority: IRCC Proof of Financial Support Guidelines for International Students."
+        )
 
     # ------------------------------------------------------------------ fact blocks built from ircc_rules.yaml
     # (M0.13: each sentence checked against the source_url pages on 2026-10-19; numbers come from the rules file)
