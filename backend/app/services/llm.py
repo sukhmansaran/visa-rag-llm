@@ -192,7 +192,12 @@ def chat_served_by_ollama() -> bool:
     if settings.LLM_BACKEND != "openai":
         return True
     chat, ollama = httpx.URL(settings.LLM_OPENAI_BASE_URL), httpx.URL(settings.OLLAMA_BASE_URL)
-    return (chat.host, chat.port) == (ollama.host, ollama.port)
+
+    def where(url: httpx.URL) -> tuple:
+        # localhost, 127.0.0.1 and ::1 are the same machine: one setting may name it one way, the other another
+        host = "loopback" if _is_local_host(url.host or "") else (url.host or "").lower()
+        return host, url.port
+    return where(chat) == where(ollama)
 
 
 class OllamaService:

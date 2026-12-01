@@ -129,6 +129,25 @@ def test_run_all_reads_each_report_and_records_failed_runs(tmp_path, runner_writ
         assert not results[1].ok and results[1].error == "no report (exit code 1)"
 
 
+def test_the_model_list_is_asked_with_the_api_key(monkeypatch):
+    import httpx
+    from pydantic import SecretStr
+
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "LLM_OPENAI_BASE_URL", settings.LLM_OPENAI_BASE_URL)
+    monkeypatch.setattr(settings, "LLM_OPENAI_API_KEY", SecretStr("sk-local"))
+    seen = []
+
+    def fake_get(url, headers=None, timeout=None):
+        seen.append(headers)
+        return httpx.Response(200, json={"data": [{"id": "Qwen/Qwen3-8B"}]}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr("httpx.get", fake_get)
+    assert bake_off.check_candidates(["Qwen/Qwen3-8B", "other"], "openai", "http://localhost:8000/v1") == ["other"]
+    assert seen == [{"Authorization": "Bearer sk-local"}]
+
+
 def test_a_remote_server_is_refused_before_anything_is_sent(monkeypatch):
     from app.core.config import settings
     from app.core.exceptions import AIServiceUnavailableError
