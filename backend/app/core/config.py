@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # (localhost). A remote GPU server is the owner's decision (principle: user data never leaves the machine).
     LLM_REMOTE_ALLOWED: bool = False
 
+    # Rule sections by meaning (M5.2b): when the rule engine's keywords find no section, the nearest labelled reference
+    # questions (local embeddings) pick one. Off = keywords only.
+    RULE_SECTION_MATCHING: bool = True
+
     # LLM gateway (M0.4). Per-role models; empty = OLLAMA_MODEL.
     LLM_MODEL_PLANNER: Optional[str] = None    # question analysis / decomposition
     LLM_MODEL_ANSWER: Optional[str] = None     # grounded answer writing

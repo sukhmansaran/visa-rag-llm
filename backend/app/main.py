@@ -35,11 +35,18 @@ async def lifespan(app: FastAPI):
     # M0.11: are the models Ollama serves the builds that were evaluated? Warn, never block startup.
     from app.services.model_pins import refresh_pin_report
     await refresh_pin_report()
-    
+
+    # M5.2b: embed the rule-section reference questions in the background (startup doesn't wait for Ollama)
+    import asyncio
+    from app.services.rule_sections import rule_section_matcher
+    warm_sections = asyncio.create_task(rule_section_matcher.warm())
+
     yield
-    
+
     # Shutdown: close loop-bound clients before the event loop goes away
     logger.info("Shutting down...")
+    warm_sections.cancel()
+    await asyncio.gather(warm_sections, return_exceptions=True)
     from app.core.middleware import close_rate_limit_redis
     from app.core.token_store import refresh_token_store
     from app.services.llm import llm_service

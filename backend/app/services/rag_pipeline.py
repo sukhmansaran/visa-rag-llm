@@ -363,7 +363,9 @@ class RAGPipeline:
                 rule_facts = await self._rule_facts_per_part(parts, country, visa_type, intent)
                 step["parts"] = len(parts)
             else:
-                rule_facts = rule_engine.try_rule_answer(intent, country, visa_type, query=query)
+                # keywords first; when they find nothing, the section the question's meaning names (M5.2b)
+                rule_facts, rule_match = await rule_engine.rule_facts_with_method(intent, country, visa_type, query=query)
+                step["rule_match"] = rule_match
             guarantee_fact = rule_engine.approval_guarantee_fact(query)
             if guarantee_fact:
                 rule_facts = (rule_facts + "\n\n" + guarantee_fact) if rule_facts else guarantee_fact
@@ -884,8 +886,8 @@ class RAGPipeline:
         blocks: List[str] = []
         for part in parts:
             part_intent = await intent_parser.parse_intent(part)
-            block = rule_engine.try_rule_answer(part_intent.get("intent", intent), country,
-                                                part_intent.get("visa_type", visa_type), query=part)
+            block = await rule_engine.rule_facts(part_intent.get("intent", intent), country,
+                                                 part_intent.get("visa_type", visa_type), query=part)
             if block and block not in blocks:
                 blocks.append(block)
         return "\n\n".join(blocks) or None

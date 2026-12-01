@@ -22,6 +22,10 @@ os.environ.setdefault("VERIFIED_CACHE_ENABLED", "false")
 # The default is AGENT_MODE=on (verified questions go to the verified queue); tests were written against shadow and
 # switch the path themselves (routed_as, monkeypatch) where they need it.
 os.environ.setdefault("AGENT_MODE", "shadow")
+# Rule sections by meaning (M5.2b) embed the question with the local Ollama: with it running, tests would get other
+# rule facts than in CI (no Ollama). Off here, so every machine gets the keyword matching; tests/test_rule_sections.py
+# switches it on with fixed embeddings.
+os.environ.setdefault("RULE_SECTION_MATCHING", "false")
 
 from urllib.parse import urlparse
 

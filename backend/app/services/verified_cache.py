@@ -52,7 +52,8 @@ def _settings_version() -> Dict[str, Any]:
     return {name: getattr(settings, name) for name in (
         "RAG_TOP_K", "RAG_CONTEXT_CHARS", "RAG_MULTI_PART_CONTEXT_CHARS", "RAG_COLLAPSE_REPEATS", "RAG_LEXICAL_WEIGHT", "RAG_TEMPERATURE", "VERIFY_CLAIMS_WITH_MODEL",
         "VERIFIED_MAX_ROUNDS", "MONITOR_ENABLED", "MONITOR_DENY_CONFIDENCE", "OLLAMA_MODEL", "LLM_MODEL_PLANNER",
-        "LLM_MODEL_ANSWER", "LLM_MODEL_VERIFIER", "LLM_MODEL_MONITOR", "LLM_BACKEND", "LLM_OPENAI_BASE_URL")}
+        "LLM_MODEL_ANSWER", "LLM_MODEL_VERIFIER", "LLM_MODEL_MONITOR", "LLM_BACKEND", "LLM_OPENAI_BASE_URL",
+        "RULE_SECTION_MATCHING", "OLLAMA_EMBEDDING_MODEL")}
 
 
 async def versions() -> Dict[str, Any]:
@@ -66,7 +67,12 @@ async def versions() -> Dict[str, Any]:
     except Exception:
         kb = None  # unknown knowledge base: not cacheable (see key)
     pins = PINS_PATH.read_bytes() if PINS_PATH.exists() else b""
-    return {"rules": get_rules_content_hash(), "kb": kb,
+    from app.services.rule_sections import EXAMPLES_PATH, MIN_SHARE, NEIGHBOURS, PREFIX
+    # the reference questions and how they vote decide which rule facts an answer gets when the keywords find
+    # none (M5.2b)
+    sections = (EXAMPLES_PATH.read_bytes() if EXAMPLES_PATH.exists() else b"") + \
+        f"\n{NEIGHBOURS}|{MIN_SHARE}|{PREFIX}".encode()
+    return {"rules": get_rules_content_hash(), "kb": kb, "rule_sections": hashlib.sha256(sections).hexdigest()[:16],
             "prompts": sorted(p.tag for p in all_prompts().values()),
             "models": hashlib.sha256(pins).hexdigest()[:16], "settings": _settings_version()}
 

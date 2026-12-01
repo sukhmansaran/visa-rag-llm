@@ -1,0 +1,406 @@
+{
+  "version": 1,
+  "about": "M5.2b reference questions for app/services/rule_sections.py: which rules-file section answers each, or 'none' (the rules file doesn't answer it, even if it mentions the topic). Written 2026-10-28 before the matcher (the 'examples' of the labels file; its held-out questions are kept out of the app and were measured once, 2026-11-30). Sections: funds (proof of funds, GIC, tuition, family amounts), off_campus_work (hours, breaks, on/off campus, SIN), pgwp (eligibility, length, language, working while waiting), pal (provincial/territorial attestation letter), checklist (study permit documents: letter of acceptance, identity, letter of explanation, medical exam, police certificate), express_entry (FSW work experience/language, STEM category, NOC/TEER for an occupation), visitor (who needs a visa or eTA to travel/study, visitor visa vs eTA), biometrics (who gives them, validity, exemptions), language (converting IELTS/CELPIP/PTE scores to CLB), processing_times (how long IRCC takes). Approval-guarantee and closed-program (SDS, NSE) facts have their own exact triggers and are not labelled here.",
+  "examples": [
+    {
+      "q": "How much money do I need to show for a study permit?",
+      "section": "funds"
+    },
+    {
+      "q": "What are the proof of funds for a family of 4 outside Quebec?",
+      "section": "funds"
+    },
+    {
+      "q": "Do I need to show my first-year tuition as well as living costs?",
+      "section": "funds"
+    },
+    {
+      "q": "What is a GIC and can I use it as proof of funds?",
+      "section": "funds"
+    },
+    {
+      "q": "How much more money is needed for each family member who comes with me?",
+      "section": "funds"
+    },
+    {
+      "q": "What bank documents count as proof of financial support?",
+      "section": "funds"
+    },
+    {
+      "q": "Is the living cost requirement different in Quebec?",
+      "section": "funds"
+    },
+    {
+      "q": "Can a scholarship count toward my proof of funds?",
+      "section": "funds"
+    },
+    {
+      "q": "How many hours can I work off campus while classes are in session?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "Can I work unlimited hours during the summer break?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "Is there a limit on how much I can work on campus?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "Do I need a separate work permit to have a part-time job as a student?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "Do I need a SIN before I start working as a student?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "Can part-time students work off campus?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "Did the 20-hour weekly work limit change?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "Can I work full-time during reading week?",
+      "section": "off_campus_work"
+    },
+    {
+      "q": "How long will my PGWP be if my program was 18 months?",
+      "section": "pgwp"
+    },
+    {
+      "q": "What CLB level do I need for a PGWP from a college program?",
+      "section": "pgwp"
+    },
+    {
+      "q": "Does a one-year master's program give a 3-year post-graduation work permit?",
+      "section": "pgwp"
+    },
+    {
+      "q": "Do I need a field of study in demand to get a PGWP?",
+      "section": "pgwp"
+    },
+    {
+      "q": "How soon after graduating must I apply for a PGWP?",
+      "section": "pgwp"
+    },
+    {
+      "q": "Can I keep working while my post-graduation work permit application is processed?",
+      "section": "pgwp"
+    },
+    {
+      "q": "Is my program at a private college eligible for a PGWP?",
+      "section": "pgwp"
+    },
+    {
+      "q": "What language test results are accepted for the PGWP?",
+      "section": "pgwp"
+    },
+    {
+      "q": "Do I need a provincial attestation letter for a master's program?",
+      "section": "pal"
+    },
+    {
+      "q": "Which students are exempt from the PAL?",
+      "section": "pal"
+    },
+    {
+      "q": "Are PhD students at public universities exempt from the attestation letter?",
+      "section": "pal"
+    },
+    {
+      "q": "Where do I get a PAL for Ontario?",
+      "section": "pal"
+    },
+    {
+      "q": "Does a study permit extension need a new attestation letter?",
+      "section": "pal"
+    },
+    {
+      "q": "What is a TAL?",
+      "section": "pal"
+    },
+    {
+      "q": "Do college diploma students need a PAL in 2026?",
+      "section": "pal"
+    },
+    {
+      "q": "Is the attestation letter required for Quebec?",
+      "section": "pal"
+    },
+    {
+      "q": "What documents do I need for a study permit application?",
+      "section": "checklist"
+    },
+    {
+      "q": "Do I need a medical exam for my study permit?",
+      "section": "checklist"
+    },
+    {
+      "q": "Is a letter of explanation required?",
+      "section": "checklist"
+    },
+    {
+      "q": "Do I need a police certificate to study in Canada?",
+      "section": "checklist"
+    },
+    {
+      "q": "What counts as proof of identity for a study permit?",
+      "section": "checklist"
+    },
+    {
+      "q": "Is a letter of acceptance from a DLI always required?",
+      "section": "checklist"
+    },
+    {
+      "q": "What paperwork does IRCC want for a student application?",
+      "section": "checklist"
+    },
+    {
+      "q": "Do I need passport photos for the study permit?",
+      "section": "checklist"
+    },
+    {
+      "q": "Is software engineering on the Express Entry STEM category list?",
+      "section": "express_entry"
+    },
+    {
+      "q": "How much work experience does the Federal Skilled Worker program need?",
+      "section": "express_entry"
+    },
+    {
+      "q": "What language level does FSW require?",
+      "section": "express_entry"
+    },
+    {
+      "q": "Is a data scientist eligible for the STEM draws?",
+      "section": "express_entry"
+    },
+    {
+      "q": "Can I apply for permanent residence through Express Entry as a developer?",
+      "section": "express_entry"
+    },
+    {
+      "q": "What TEER is a civil engineer?",
+      "section": "express_entry"
+    },
+    {
+      "q": "Do nurses qualify for a category-based draw?",
+      "section": "express_entry"
+    },
+    {
+      "q": "What are the minimum requirements for the Federal Skilled Worker Program?",
+      "section": "express_entry"
+    },
+    {
+      "q": "Do Mexican citizens need a visitor visa or an eTA to fly to Canada?",
+      "section": "visitor"
+    },
+    {
+      "q": "Do Indian students need a visa to come to Canada?",
+      "section": "visitor"
+    },
+    {
+      "q": "What is the difference between a visitor visa and an eTA?",
+      "section": "visitor"
+    },
+    {
+      "q": "Do US green card holders need an eTA?",
+      "section": "visitor"
+    },
+    {
+      "q": "Can I study a short course in Canada without a study permit?",
+      "section": "visitor"
+    },
+    {
+      "q": "Is an eTA enough if I'm visa-exempt and flying in?",
+      "section": "visitor"
+    },
+    {
+      "q": "Who needs a temporary resident visa?",
+      "section": "visitor"
+    },
+    {
+      "q": "Do I get a visa automatically with my study permit?",
+      "section": "visitor"
+    },
+    {
+      "q": "How long are my biometrics valid for?",
+      "section": "biometrics"
+    },
+    {
+      "q": "Do children under 14 have to give fingerprints?",
+      "section": "biometrics"
+    },
+    {
+      "q": "Do I need to give biometrics again for a study permit extension?",
+      "section": "biometrics"
+    },
+    {
+      "q": "Who is exempt from biometrics?",
+      "section": "biometrics"
+    },
+    {
+      "q": "Where do I give my fingerprints and photo?",
+      "section": "biometrics"
+    },
+    {
+      "q": "Do people over 79 need biometrics?",
+      "section": "biometrics"
+    },
+    {
+      "q": "I gave biometrics 3 years ago, are they still valid?",
+      "section": "biometrics"
+    },
+    {
+      "q": "Is there a fee for biometrics?",
+      "section": "biometrics"
+    },
+    {
+      "q": "What CLB is an IELTS 6.5 in every band?",
+      "section": "language"
+    },
+    {
+      "q": "Convert my CELPIP 8 to a CLB level",
+      "section": "language"
+    },
+    {
+      "q": "What PTE Core score equals CLB 7?",
+      "section": "language"
+    },
+    {
+      "q": "Is IELTS 7 listening CLB 9?",
+      "section": "language"
+    },
+    {
+      "q": "What CLB is IELTS 6.0 reading?",
+      "section": "language"
+    },
+    {
+      "q": "Which CLB do my CELPIP scores of 9 9 8 8 give?",
+      "section": "language"
+    },
+    {
+      "q": "How do I convert IELTS General scores to CLB?",
+      "section": "language"
+    },
+    {
+      "q": "Does PTE Core 60 meet CLB 7?",
+      "section": "language"
+    },
+    {
+      "q": "How long does IRCC take to process a study permit from India?",
+      "section": "processing_times"
+    },
+    {
+      "q": "What are the current processing times for a visitor visa?",
+      "section": "processing_times"
+    },
+    {
+      "q": "How many weeks does a study permit extension usually take?",
+      "section": "processing_times"
+    },
+    {
+      "q": "What's the wait time for a work permit?",
+      "section": "processing_times"
+    },
+    {
+      "q": "How long is IRCC taking for PGWP applications?",
+      "section": "processing_times"
+    },
+    {
+      "q": "When will I get a decision on my visa application?",
+      "section": "processing_times"
+    },
+    {
+      "q": "How fast is IRCC processing spousal work permits these days?",
+      "section": "processing_times"
+    },
+    {
+      "q": "How many months does a study permit take right now?",
+      "section": "processing_times"
+    },
+    {
+      "q": "Can I travel outside Canada while my PGWP application is in process?",
+      "section": "none"
+    },
+    {
+      "q": "Where do I upload my letter of acceptance in the IRCC portal?",
+      "section": "none"
+    },
+    {
+      "q": "Can I study part-time on a visitor record?",
+      "section": "none"
+    },
+    {
+      "q": "Can I apply for permanent residence while on a PGWP?",
+      "section": "none"
+    },
+    {
+      "q": "What should I do if my study permit was refused?",
+      "section": "none"
+    },
+    {
+      "q": "Can my spouse get an open work permit while I study?",
+      "section": "none"
+    },
+    {
+      "q": "How do I extend my study permit from inside Canada?",
+      "section": "none"
+    },
+    {
+      "q": "What is a designated learning institution?",
+      "section": "none"
+    },
+    {
+      "q": "Can I change schools after I arrive in Canada?",
+      "section": "none"
+    },
+    {
+      "q": "Can I bring my children to Canada while I study?",
+      "section": "none"
+    },
+    {
+      "q": "How do I apply for a co-op work permit?",
+      "section": "none"
+    },
+    {
+      "q": "How do I get a Social Insurance Number?",
+      "section": "none"
+    },
+    {
+      "q": "What happens if my letter of acceptance expires before my visa comes?",
+      "section": "none"
+    },
+    {
+      "q": "How do I restore my status if my study permit expired?",
+      "section": "none"
+    },
+    {
+      "q": "Can my parents visit me while I study in Canada?",
+      "section": "none"
+    },
+    {
+      "q": "What is maintained status?",
+      "section": "none"
+    },
+    {
+      "q": "Can I take a semester off and keep my study permit?",
+      "section": "none"
+    },
+    {
+      "q": "How do I report a change of address to IRCC?",
+      "section": "none"
+    },
+    {
+      "q": "What is the Canadian Experience Class?",
+      "section": "none"
+    },
+    {
+      "q": "Do I need travel insurance as an international student?",
+      "section": "none"
+    }
+  ]
+}
