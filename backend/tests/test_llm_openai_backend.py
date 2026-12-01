@@ -204,6 +204,8 @@ def test_chat_models_count_as_ollamas_only_when_the_server_is_ollama(openai_back
     monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "http://localhost:11434")
     monkeypatch.setattr(settings, "LLM_OPENAI_BASE_URL", "http://localhost:11434/v1")
     assert chat_served_by_ollama()
+    monkeypatch.setattr(settings, "LLM_OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")  # same Ollama, other spelling
+    assert chat_served_by_ollama()
     monkeypatch.setattr(settings, "LLM_OPENAI_BASE_URL", "http://localhost:8000/v1")   # vLLM
     assert not chat_served_by_ollama()
     monkeypatch.setattr(settings, "LLM_BACKEND", "ollama")

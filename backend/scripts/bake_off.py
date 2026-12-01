@@ -209,7 +209,11 @@ def check_candidates(candidates: List[str], backend: str, base_url: Optional[str
         if base_url:
             settings.LLM_OPENAI_BASE_URL = base_url
         url = openai_base_url()   # raises when the server is remote and LLM_REMOTE_ALLOWED is off
-        data = httpx.get(f"{url}/models", timeout=10).json().get("data", [])
+        key = settings.LLM_OPENAI_API_KEY
+        headers = {"Authorization": f"Bearer {key.get_secret_value()}"} if key and key.get_secret_value() else {}
+        response = httpx.get(f"{url}/models", headers=headers, timeout=10)
+        response.raise_for_status()   # a 401 is "wrong key", not "every candidate is missing"
+        data = response.json().get("data", [])
         served = {m.get("id") for m in data}
     else:
         data = httpx.get(f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/tags", timeout=10).json().get("models", [])
